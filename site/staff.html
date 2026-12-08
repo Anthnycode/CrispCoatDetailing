@@ -188,6 +188,16 @@ td small { color: var(--mute); display: block; }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--mute); margin-top: 10px; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 td.pos { color: var(--lime); }
+.line svg { display: block; width: 100%; height: auto; overflow: visible; }
+.line text { fill: var(--dim); font: 600 11px var(--body); }
+.pie { display: grid; grid-template-columns: 170px 1fr; gap: 20px; align-items: center; }
+.pie svg { width: 170px; height: 170px; }
+.pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pie li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center; font-size: 15px; }
+.pie li i { width: 12px; height: 12px; }
+.pie li b { font-variant-numeric: tabular-nums; }
+.pie li small { color: var(--mute); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+@media (max-width: 520px) { .pie { grid-template-columns: 1fr; justify-items: center; } .pie ul { width: 100%; } }
 td.neg { color: var(--bad); }
 input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 @media (max-width: 760px) {
@@ -304,6 +314,14 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
         <div class="chart2" id="anChart"></div><div class="chart-x" id="anX"></div>
         <div class="legend"><span><i style="background:var(--lime)"></i>Income</span><span><i class="c-chem"></i>Chemicals</span><span><i class="c-fuel"></i>Fuel</span><span class="dim">Tap a bar to see its details below.</span></div>
         <p class="note">Counts finished jobs. Income is the amount charged (or the quoted price if none was entered). Chemicals come from Inventory amounts when a job is marked done. Fuel comes from logged miles on the Maps tab.</p>
+      </div>
+      <div class="panel" style="margin-top:18px"><h3>Trend</h3>
+        <div id="anLine"></div>
+        <div class="legend"><span><i style="background:var(--lime)"></i>Income</span><span><i style="background:var(--text)"></i>Profit</span><span><i class="c-chem"></i>Costs</span></div>
+      </div>
+      <div class="grid2" style="margin-top:18px">
+        <div class="panel"><h3 id="anPie1H">Where the money goes</h3><div class="pie" id="anPie1"></div></div>
+        <div class="panel"><h3 id="anPie2H">Income by package</h3><div class="pie" id="anPie2"></div></div>
       </div>
       <div class="panel tbl-wrap" style="margin-top:18px"><h3 id="anDetailsH">Details</h3>
         <table><thead><tr><th>Day</th><th>Customer</th><th>Service</th><th class="num">Income</th><th class="num">Chemicals</th><th class="num">Fuel</th><th class="num">Profit</th></tr></thead><tbody id="anRows"></tbody></table></div>
