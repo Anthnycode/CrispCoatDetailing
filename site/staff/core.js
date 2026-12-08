@@ -32,7 +32,8 @@ const scopeOf = b => b.scope || (/exterior only/i.test(b.service || "") ? "ext" 
 // An invite or reset link lands here with its token in the address; read it before the client consumes it.
 const LINK = new URLSearchParams(location.hash.slice(1));
 const LINK_TYPE = LINK.get("type"), LINK_ERR = LINK.get("error_code") || LINK.get("error");
-const sb = window.supabase.createClient(window.CC_CONFIG.supabaseUrl, window.CC_CONFIG.supabaseAnonKey);
+// Demo mode (deploy previews only, see demo.js) swaps in an in-browser stand-in with sample data.
+const sb = window.CC_DEMO ? window.CC_DEMO.client : window.supabase.createClient(window.CC_CONFIG.supabaseUrl, window.CC_CONFIG.supabaseAnonKey);
 
 const DB = { bookings: [], weekly: [], blocks: [], customers: [], vehicles: [], series: [], products: [], usage: [], miles: [], settings: {} };
 let currentTab = "appts";
@@ -171,6 +172,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !drawer.el
 
 // Calls the staff-only map function with this login's token
 async function geoApi(body) {
+  if (window.CC_DEMO) return window.CC_DEMO.geo(body);
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch("/api/geo", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
