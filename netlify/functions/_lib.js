@@ -32,6 +32,18 @@ async function sms(to, body) {
   return { ok: r.ok, status: r.status };
 }
 
+// Is the caller a logged-in staff member? Checks the Supabase login token sent by the staff page.
+async function staffFromEvent(event) {
+  const tok = String(event.headers.authorization || event.headers.Authorization || "").replace(/^Bearer\s+/i, "");
+  if (!tok || !SB) return null;
+  const r = await fetch(SB + "/auth/v1/user", { headers: { apikey: KEY, Authorization: "Bearer " + tok } });
+  if (!r.ok) return null;
+  const u = await r.json().catch(() => null);
+  if (!u || !u.email) return null;
+  const rows = await sb("staff?select=email,name&email=eq." + encodeURIComponent(u.email));
+  return rows && rows[0] ? rows[0] : null;
+}
+
 // Today's date (YYYY-MM-DD) and hour in the shop's time zone
 function nowLocal() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false })
@@ -42,4 +54,4 @@ const hourLabel = h => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
 const dayLabel = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const json = (status, data) => ({ statusCode: status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(data) });
 
-module.exports = { sb, sms, e164, nowLocal, hourLabel, dayLabel, json };
+module.exports = { sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };

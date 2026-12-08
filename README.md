@@ -6,7 +6,12 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
 | Path | What it does |
 |---|---|
 | `site/index.html` | The public site. Booking reads open times from `/api/slots` and books with `/api/book`. Made from `../index.html` by `make_hosted.py`. |
-| `site/staff.html` | Staff login (email + password) and dashboard: Appointments, Leads, Income (weeks/months, by service), Availability (weekly hours, days off, blocked times). Open it at `/staff`. |
+| `site/staff.html` + `site/staff/*.js` | Staff login and dashboard at `/staff`: Appointments (+ New appointment, repeat visits), Customers (vehicles + history), Maps (day's route, mileage log, fuel), Inventory (chemicals, per-package usage, cost per job), Analytics (income vs chemicals + fuel, per detail), Availability. |
+| `site/js/vehicle-picker.js` | Year / make / model / trim picker used by the booking form and the staff page. |
+| `netlify/functions/vehicles.js` | Vehicle data (EPA fueleconomy.gov + NHTSA vPIC, free, no keys), cached at Netlify's edge. |
+| `netlify/functions/geo.js` | Staff-only address lookup (US Census, OpenStreetMap backup) and routing (OSRM). Free, no keys. |
+| `netlify/functions/series-topup.js` | Runs daily: keeps repeat bookings on the calendar about 6 months ahead. |
+| `supabase/migrations/` | Database updates to run after `schema.sql`, in date order. |
 | `site/config.js` | Supabase URL + public anon key for the staff page (fill in at go-live). |
 | `netlify/functions/book.js` | Checks the time is still open, saves the booking, texts the customer and the shop. |
 | `netlify/functions/slots.js` | Open start times for the next 21 days. Never returns customer details. |
@@ -35,5 +40,8 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
 
 Never paste the `service_role` key or Twilio token into the site files or a chat message: they go only in Netlify's environment variables.
 
-## Rebuilding the public page after site edits
-`python3 make_hosted.py ../index.html site/index.html`, then copy `../spin`, `../frames`, `../img` next to it (see `assemble.sh`).
+## Editing the public page
+Since go-live, `site/index.html` is edited directly (it has the hosted booking, vehicle picker and repeat visits). `make_hosted.py` / `assemble.sh` only rebuild the old artifact version and would overwrite those changes.
+
+## Free map + vehicle services
+The Maps tab and vehicle picker use free public services with no accounts: OpenStreetMap tiles, the US Census geocoder, the OSRM demo router, EPA fueleconomy.gov and NHTSA vPIC. They're fine for one shop's daily use. If routing ever gets slow or rate-limited, set `OSRM_API` / `GEOCODER_API` in Netlify to a paid provider.
