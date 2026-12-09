@@ -40,7 +40,7 @@ create table if not exists booking_series (
   created_at    timestamptz not null default now(),
   active        boolean not null default true,
   every_weeks   int not null check (every_weeks between 1 and 8),
-  hour          int not null check (hour between 0 and 23),
+  hour          numeric not null check (hour between 0 and 23.5 and hour * 2 = floor(hour * 2)),
   start_day     date not null,
   end_day       date,                 -- null = keeps going
   booked_through date,                -- last date we've put on the calendar
@@ -286,7 +286,7 @@ begin
 
   if weeks is not null then
     insert into booking_series(every_weeks, hour, start_day, end_day, booked_through, template)
-    values (weeks, (j->>'hour')::int, (j->>'day')::date, nullif(j->>'repeat_until', '')::date, (j->>'day')::date,
+    values (weeks, (j->>'hour')::numeric, (j->>'day')::date, nullif(j->>'repeat_until', '')::date, (j->>'day')::date,
             tpl || jsonb_build_object('status', 'confirmed', 'source', 'repeat'))
     returning id into sid;
   end if;
@@ -294,7 +294,7 @@ begin
   -- the first visit: fails with unique_violation (23505) if the time was just taken
   insert into bookings(ref, day, hour, status, service, size, quoted, pkg, scope, name, phone, email, address, town, vehicle, notes,
                        source, customer_id, vehicle_id, series_id, terms_version, terms_accepted_at)
-  values (ref, (j->>'day')::date, (j->>'hour')::int, tpl->>'status', tpl->>'service', tpl->>'size', (tpl->>'quoted')::numeric,
+  values (ref, (j->>'day')::date, (j->>'hour')::numeric, tpl->>'status', tpl->>'service', tpl->>'size', (tpl->>'quoted')::numeric,
           tpl->>'pkg', tpl->>'scope', tpl->>'name', tpl->>'phone', tpl->>'email', tpl->>'address', tpl->>'town', vlabel, tpl->>'notes',
           tpl->>'source', cid, vid, sid, tpl->>'terms_version', (tpl->>'terms_accepted_at')::timestamptz);
 
@@ -333,3 +333,18 @@ on conflict (phone) where phone is not null do nothing;
 update bookings b set customer_id = c.id from customers c
 where b.customer_id is null and length(regexp_replace(b.phone, '\D', '', 'g')) >= 10
   and c.phone = '+1' || right(regexp_replace(b.phone, '\D', '', 'g'), 10);
+
+
+-- ---------- Half-hour start times: 6:00, 6:30, 7:00 ... 5:00 pm ----------
+-- hour 6.5 = 6:30. Whole hours stay as they are, so existing bookings don't change.
+alter table bookings     alter column hour  type numeric   using hour::numeric;
+alter table blocks       alter column hour  type numeric   using hour::numeric;
+alter table weekly_hours alter column hours type numeric[] using hours::numeric[];
+alter table weekly_hours alter column hours set default '{6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17}';
+do $$ begin
+  alter table bookings add constraint bookings_half_hour check (hour * 2 = floor(hour * 2));
+exception when duplicate_object then null; end $$;
+-- Days still on the original every-2-hours default get every 30 minutes, 6:00 am to 5:00 pm
+update weekly_hours set hours = '{6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17}' where hours = '{6,8,10,12,14}';
+-- How long a booking holds the calendar: other customers can't start within this many hours of it
+insert into settings(key, value) values ('booking', '{"gap": 2}') on conflict (key) do nothing;

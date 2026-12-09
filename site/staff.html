@@ -74,10 +74,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .panel { background: var(--bg-2); border: 1px solid var(--line); padding: 18px; }
 .panel h3 { font-size: 24px; margin-bottom: 12px; }
-.hours { display: grid; grid-template-columns: 90px repeat(5, 1fr); gap: 6px; align-items: center; }
-.hours .h { font-size: 12px; color: var(--mute); text-align: center; }
-.hours button { border: 1px solid var(--line); background: var(--bg); padding: 8px 0; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--dim); }
-.hours button[aria-pressed="true"] { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
+.hours { display: grid; grid-template-columns: 72px repeat(7, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
+.hours .h { font-size: 12px; color: var(--mute); text-align: right; padding-right: 8px; align-self: center; font-variant-numeric: tabular-nums; }
+.hours .h.half { color: var(--dim); }
+.hours button { border: 1px solid var(--line); background: var(--bg); height: 26px; padding: 0; cursor: pointer; }
+.hours button:hover { border-color: var(--mute); }
+.hours button[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); }
+.hours .dayhead { height: auto; padding: 6px 0; font-weight: 700; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 2px solid var(--line); }
+.hours .dayhead small { display: block; font-size: 11px; font-weight: 600; color: var(--dim); }
+.hours .dayhead:hover { border-bottom-color: var(--lime); }
 .calhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .calhead b { font-size: 18px; }
 .calnav { width: 40px; height: 40px; border: 1px solid var(--line); background: var(--bg); color: inherit; font-size: 22px; cursor: pointer; }
@@ -228,7 +233,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
   header nav { margin-left: 0; width: 100%; overflow-x: auto; flex-wrap: nowrap; order: 3; }
   header nav button { white-space: nowrap; padding: 10px 10px; }
   header .who { margin-left: auto; }
-  .hours { grid-template-columns: 64px repeat(5, 1fr); }
+  .hours { grid-template-columns: 62px repeat(7, minmax(0, 1fr)); }
   .form { grid-template-columns: 1fr; }
   .maps-grid { grid-template-columns: 1fr; }
   #map { height: 340px; }
@@ -361,7 +366,11 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
       <div class="bar"><h2>Availability</h2></div>
       <div class="grid2">
         <div class="panel"><h3>Weekly hours</h3>
-          <p class="who" style="margin:0 0 12px">Start times offered each week. Tap to turn one on or off.</p>
+          <p class="who" style="margin:0 0 12px">Start times customers can pick, every 30 minutes. Tap a time to open or close it, or tap a day to open or close the whole day.</p>
+          <div class="field" style="margin:0 0 14px"><label for="gapSel">Each job holds</label>
+            <div class="row" style="gap:12px;align-items:center"><select id="gapSel" style="width:160px"></select><span class="note" id="gapMsg" style="margin:0"></span></div>
+            <p class="note" style="margin:6px 0 0">Customers can't book a start time within this long of another job, so a 9:00 job with 2 hours keeps 7:30 to 10:30 free. You can still book any time yourself.</p></div>
+          <p class="err" id="weeklyMsg"></p>
           <div class="hours" id="weekly"></div>
         </div>
         <div class="panel"><h3>Days off &amp; blocked times</h3>

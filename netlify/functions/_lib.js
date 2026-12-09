@@ -46,12 +46,17 @@ async function staffFromEvent(event) {
 
 // Today's date (YYYY-MM-DD) and hour in the shop's time zone
 function nowLocal() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false })
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
     .formatToParts(new Date()).map(x => [x.type, x.value]));
-  return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour % 24 };
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour % 24 + (+p.minute || 0) / 60 };
 }
-const hourLabel = h => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
+// Hours a booking holds the calendar (staff set it on the Availability tab). Default 2.
+async function bookingGap() {
+  try { const [r] = await sb("settings?select=value&key=eq.booking"); const g = r && +r.value.gap; return g >= 0.5 && g <= 8 ? g : 2; }
+  catch (e) { return 2; }
+}
+const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); return (H % 12 || 12) + ":" + String(m).padStart(2, "0") + (H < 12 ? " AM" : " PM"); };
 const dayLabel = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const json = (status, data) => ({ statusCode: status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(data) });
 
-module.exports = { sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };
+module.exports = { bookingGap, sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };

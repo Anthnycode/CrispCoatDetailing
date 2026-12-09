@@ -88,7 +88,7 @@ function newAppointment(pre = {}) {
   const vSize = () => { const v = f.vehicle_id ? DB.vehicles.find(x => x.id === f.vehicle_id) : f.vinfo; return v && v.size; };
   if (vSize()) f.size = vSize();
   const autoPrice = () => f.pkg === "other" || f.pkg === "ceramic" ? null : priceOf(f.size, f.pkg, f.scope);
-  const hours = Array.from({ length: 15 }, (_, i) => i + 5);
+  const hours = Array.from({ length: 30 }, (_, i) => 5 + i / 2); // 5:00 AM to 7:30 PM
 
   function custBlock() {
     if (f.customer_id) return `<div class="vcard" style="grid-column:1/-1"><b>${esc(f.name)}</b><small>${esc(fmtPhone(f.phone))}${f.email ? " · " + esc(f.email) : ""}</small><small>${esc(f.address)}${f.town ? ", " + esc(f.town) : ""}</small>

@@ -1,5 +1,5 @@
 // POST /api/book  -> saves the booking, then texts the customer and the shop.
-const { sb, sms, e164, nowLocal, hourLabel, dayLabel, json } = require("./_lib");
+const { sb, sms, e164, nowLocal, hourLabel, dayLabel, json, bookingGap } = require("./_lib");
 
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 
@@ -8,9 +8,9 @@ exports.handler = async (event) => {
   let b; try { b = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "bad_json" }); }
   if (b.website) return json(200, { ok: true, ref: "CC-OK" }); // honeypot field: bots fill it, people don't
 
-  const day = clip(b.date, 10), hour = parseInt(b.hour, 10);
+  const day = clip(b.date, 10), hour = Number(b.hour);
   const name = clip(b.name, 80), phone = clip(b.phone, 30), address = clip(b.address, 160);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !(hour >= 0 && hour < 24)) return json(400, { error: "bad_time" });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !(hour >= 0 && hour < 24 && Number.isInteger(hour * 2))) return json(400, { error: "bad_time" });
   if (name.length < 2 || !e164(phone) || address.length < 5) return json(400, { error: "missing_details" });
   if (b.agreed !== true) return json(400, { error: "terms_not_accepted" });
 
@@ -21,11 +21,15 @@ exports.handler = async (event) => {
     const max = new Date(today + "T12:00:00Z"); max.setUTCDate(max.getUTCDate() + 183);
     if (day > max.toISOString().slice(0, 10)) return json(409, { error: "taken" });
     const wd = new Date(day + "T12:00:00Z").getUTCDay();
-    const [[weekly], blocks] = await Promise.all([
+    const [[weekly], blocks, booked, gap] = await Promise.all([
       sb(`weekly_hours?select=hours&weekday=eq.${wd}`),
       sb(`blocks?select=hour&day=eq.${day}`),
+      sb(`bookings?select=hour&status=neq.cancelled&day=eq.${day}`),
+      bookingGap(),
     ]);
-    if (!weekly || !weekly.hours.includes(hour) || blocks.some(x => x.hour == null || x.hour === hour)) return json(409, { error: "taken" });
+    if (!weekly || !weekly.hours.map(Number).includes(hour) || blocks.some(x => x.hour == null || +x.hour === hour)) return json(409, { error: "taken" });
+    // Too close to another job that day (each job holds the calendar for `gap` hours)
+    if (booked.some(x => Math.abs(+x.hour - hour) < gap - 1e-9)) return json(409, { error: "taken" });
 
     const quoted = Number.isFinite(+b.price) && b.price !== null && b.price !== "" ? Math.round(+b.price) : null;
     const pick = (v, list) => (list.includes(v) ? v : null);

@@ -4,9 +4,14 @@ let calDay = null, calM = 0;
 const CAL_MONTHS = 12; // staff can set availability up to a year ahead
 RENDER.avail = function renderAvail() {
   const order = [1, 2, 3, 4, 5, 6, 0];
-  $("#weekly").innerHTML = `<span></span>${ALL_HOURS.map(h => `<span class="h">${hourLabel(h)}</span>`).join("")}` +
-    order.map(wd => { const hrs = (DB.weekly.find(w => w.weekday === wd) || { hours: [] }).hours;
-      return `<span>${DOW[wd]}</span>${ALL_HOURS.map(h => `<button data-wd="${wd}" data-h="${h}" aria-pressed="${hrs.includes(h)}" aria-label="${DOW[wd]} ${hourLabel(h)}">${hrs.includes(h) ? "Open" : "Off"}</button>`).join("")}`; }).join("");
+  // Times down the side, days across the top. Tap a time to open or close it; tap a day to open or close all its times.
+  const hrsOf = wd => (DB.weekly.find(w => w.weekday === wd) || { hours: [] }).hours;
+  $("#weekly").innerHTML = `<span></span>${order.map(wd => { const n = hrsOf(wd).length;
+      return `<button class="dayhead" data-wdall="${wd}" title="${n ? "Close" : "Open"} every time on ${DOW[wd]}">${DOW[wd]}<small>${n} open</small></button>`; }).join("")}` +
+    ALL_HOURS.map(h => `<span class="h${h % 1 ? " half" : ""}">${hourLabel(h).replace(" ", "\u00a0")}</span>${order.map(wd => { const on = hrsOf(wd).includes(h);
+      return `<button data-wd="${wd}" data-h="${h}" aria-pressed="${on}" aria-label="${DOW[wd]} ${hourLabel(h)}"></button>`; }).join("")}`).join("");
+  const gap = (DB.settings.booking && +DB.settings.booking.gap) || 2;
+  $("#gapSel").innerHTML = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6].map(g => `<option value="${g}" ${g === gap ? "selected" : ""}>${g === 1 ? "1 hour" : g + " hours"}</option>`).join("");
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), days = [];
   calM = Math.max(0, Math.min(CAL_MONTHS, calM));
   const first = new Date(today.getFullYear(), today.getMonth() + calM, 1);
@@ -29,17 +34,29 @@ RENDER.avail = function renderAvail() {
 `;
 };
 const renderAvail = () => RENDER.avail();
+async function saveWeek(wd, row, hours, el) {
+  el.disabled = true;
+  const { error } = await sb.from("weekly_hours").upsert({ weekday: wd, hours });
+  if (!error) row.hours = hours, DB.weekly = [...DB.weekly.filter(x => x.weekday !== wd), row];
+  else alertNote(error);
+  renderAvail();
+}
+const alertNote = err => { const n = $("#weeklyMsg"); if (n) n.textContent = /integer/i.test(err.message || "") ? "Half-hour times need the December database update. Run it in Supabase, then try again." : "Couldn't save. Try again."; };
+document.addEventListener("change", async e => {
+  if (e.target.id !== "gapSel") return;
+  const ok = await saveSetting("booking", { gap: +e.target.value });
+  $("#gapMsg").textContent = ok ? "Saved." : "Couldn't save. Run the December database update first.";
+});
 $("#avail").addEventListener("click", async e => {
   const cm = e.target.closest("[data-calm]");
   if (cm) { calM += +cm.dataset.calm; return renderAvail(); }
+  const all = e.target.closest("[data-wdall]");
+  if (all) { const wd = +all.dataset.wdall, row = DB.weekly.find(x => x.weekday === wd) || { weekday: wd, hours: [] }; return saveWeek(wd, row, row.hours.length ? [] : [...ALL_HOURS], all); }
   const w = e.target.closest("[data-wd]"), d = e.target.closest("[data-day]"), off = e.target.closest("[data-dayoff]"), bh = e.target.closest("[data-blockh]");
   if (w) {
     const wd = +w.dataset.wd, h = +w.dataset.h, row = DB.weekly.find(x => x.weekday === wd) || { weekday: wd, hours: [] };
     const hours = row.hours.includes(h) ? row.hours.filter(x => x !== h) : [...row.hours, h].sort((a, b) => a - b);
-    w.disabled = true;
-    const { error } = await sb.from("weekly_hours").upsert({ weekday: wd, hours });
-    if (!error) row.hours = hours, DB.weekly = [...DB.weekly.filter(x => x.weekday !== wd), row];
-    renderAvail();
+    return saveWeek(wd, row, hours, w);
   } else if (d) { calDay = d.dataset.day === calDay ? null : d.dataset.day; renderAvail(); }
   else if (off) {
     off.disabled = true;

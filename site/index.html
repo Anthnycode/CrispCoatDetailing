@@ -355,7 +355,11 @@ textarea { min-height: 92px; resize: vertical; }
 .day[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); }
 .day[aria-pressed="true"] small { color: var(--lime-ink); }
 .day:disabled { opacity: .25; cursor: not-allowed; }
-.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.slot-group { display: grid; gap: 8px; }
+.slot-group + .slot-group { margin-top: 14px; }
+.slot-group > span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.slots-none { margin: 0; color: var(--mute); }
 .slot { font: 700 16px var(--body); background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 12px 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .slot[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
 .slot:disabled { opacity: .3; text-decoration: line-through; cursor: not-allowed; }
@@ -898,7 +902,7 @@ const SERVICES = [
   { id: "moto", name: "Motorcycle / powersports", hint: "Quoted after a look" }
 ];
 const TOWNS = ["Beaumont", "Calimesa", "Yucaipa", "Redlands", "Banning", "Cherry Valley", "Loma Linda", "Highland", "Grand Terrace", "Moreno Valley", "Somewhere else"];
-const SLOTS = [6, 8, 10, 12, 14];
+const SLOTS = Array.from({ length: 23 }, (_, i) => 6 + i / 2); // 6:00 am to 5:00 pm, every 30 minutes (6.5 = 6:30)
 const REPEAT_NOTE = "Prices for repeat details may vary from visit to visit. They can go down for regular customers and when you book more than one car. Christopher confirms the price at each visit.";
 const HORIZON = 183; // customers can book about 6 months ahead
 
@@ -911,7 +915,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 });
 const priceOf = (size, pkg, scope) => { const [e, i] = PRICES[size][pkg]; return scope === "ext" ? e : scope === "int" ? i : e + i; };
-const hourLabel = h => (h % 12 || 12) + ":00 " + (h < 12 ? "am" : "pm");
+const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); return (H % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (H < 12 ? "am" : "pm"); };
 const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
 const dateLabel = k => fromKey(k).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -1300,7 +1304,15 @@ function repeatLabel() {
   return (state.repeat === 1 ? "Every " + wd : state.repeat === 2 ? "Every other " + wd : "Every 4th " + wd) + (state.hour != null ? " at " + hourLabel(state.hour) : "");
 }
 function pkgOf() { return state.service === "detail" ? state.pkg : state.service === "ceramic" ? "ceramic" : "other"; }
-function isPast(k, h) { const d = fromKey(k); d.setHours(h - 1); return d < new Date(); }
+// Open start times for a day, split into morning and afternoon. Times that aren't open are left out.
+function slotGroups(k) {
+  const open = SLOTS.filter(h => !isPast(k, h) && !taken.has(k + "T" + h));
+  if (!open.length) return `<p class="slots-none">No open times left on this day. Pick another day.</p>`;
+  const btn = h => `<button type="button" class="slot" data-hour="${h}" aria-pressed="${h === state.hour}">${hourLabel(h)}</button>`;
+  return [["Morning", open.filter(h => h < 12)], ["Afternoon", open.filter(h => h >= 12)]].filter(([, l]) => l.length)
+    .map(([t, l]) => `<div class="slot-group"><span>${t}</span><div class="slots">${l.map(btn).join("")}</div></div>`).join("");
+}
+function isPast(k, h) { const d = fromKey(k); d.setHours(0, Math.round((h - 1) * 60)); return d < new Date(); }
 function calMonths() { const n = new Date(), last = new Date(n.getFullYear(), n.getMonth(), n.getDate() + HORIZON); return (last.getFullYear() - n.getFullYear()) * 12 + last.getMonth() - n.getMonth(); }
 function paneTime() {
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), lastDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + HORIZON);
@@ -1315,9 +1327,7 @@ function paneTime() {
   return `<h3>When should we come?</h3>
   <div class="calhead"><button type="button" class="calnav" data-calm="-1" aria-label="Previous month" ${state.calM > 0 ? "" : "disabled"}>‹</button><b>${first.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b><button type="button" class="calnav" data-calm="1" aria-label="Next month" ${state.calM < calMonths() ? "" : "disabled"}>›</button></div>
   <div class="days">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<span class="dow">${d}</span>`).join("")}${cells}</div>
-  ${state.date ? `<div class="field"><span class="flabel">Start time · ${esc(dateLabel(state.date))}</span><div class="slots">${SLOTS.map(h => {
-      const off = isPast(state.date, h) || taken.has(state.date + "T" + h);
-      return `<button type="button" class="slot" data-hour="${h}" aria-pressed="${h === state.hour}" ${off ? "disabled" : ""}>${hourLabel(h)}</button>`; }).join("")}</div></div>
+  ${state.date ? `<div class="field"><span class="flabel">Start time · ${esc(dateLabel(state.date))}</span>${slotGroups(state.date)}</div>
     ${state.hour != null ? `<div class="field repeat"><span class="flabel">Make it a regular?</span>
       <div class="seg" role="group" aria-label="Repeat">${REPEATS.map(([w, t]) => `<button type="button" data-repeat="${w}" aria-pressed="${w === state.repeat}">${t}</button>`).join("")}</div>
       <p>${state.repeat ? `${esc(repeatLabel())}. We'll hold the same start time for you and text before each visit. Text us anytime to skip one or stop.` : "Weekly or every-other-week visits keep it clean without thinking about it."}</p>

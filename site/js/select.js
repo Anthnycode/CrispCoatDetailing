@@ -64,6 +64,7 @@
       else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { typeAhead(sel, e.key, true); }
     });
     sel.addEventListener("focus", () => btn.focus());
+    sel.addEventListener("change", () => sync(sel)); sel.addEventListener("input", () => sync(sel));
     sync(sel);
   }
 

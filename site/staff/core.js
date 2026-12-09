@@ -5,8 +5,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const money = n => (n < 0 ? "-" : "") + "$" + Math.round(Math.abs(n || 0)).toLocaleString("en-US");
 const money2 = n => (n < 0 ? "-" : "") + "$" + Math.abs(n || 0).toFixed(2);
 const num = (n, d = 1) => (+n || 0).toLocaleString("en-US", { maximumFractionDigits: d });
-const hourLabel = h => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
-const ALL_HOURS = [6, 8, 10, 12, 14];
+const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); return (H % 12 || 12) + ":" + String(m).padStart(2, "0") + (H < 12 ? " AM" : " PM"); };
+const ALL_HOURS = Array.from({ length: 23 }, (_, i) => 6 + i / 2); // 6:00 AM to 5:00 PM every 30 minutes (6.5 = 6:30)
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -103,6 +103,9 @@ async function loadAll() {
   ]);
   DB.bookings = rows(b); DB.weekly = rows(w); DB.blocks = rows(k); DB.customers = rows(c); DB.vehicles = rows(v);
   DB.series = rows(s); DB.products = rows(p); DB.usage = rows(u); DB.miles = rows(m);
+  // Start times can be half hours (6.5 = 6:30); the database may send them as strings, so make them numbers
+  DB.bookings.forEach(x => (x.hour = +x.hour)); DB.blocks.forEach(x => x.hour != null && (x.hour = +x.hour));
+  DB.weekly.forEach(x => (x.hours = (x.hours || []).map(Number)));
   DB.settings = Object.fromEntries(rows(st).map(x => [x.key, x.value]));
   if (typeof applyPrices === "function") applyPrices(DB.settings.prices);
   DB.ready = !c.error; // false = database update not run yet

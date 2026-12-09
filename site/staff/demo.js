@@ -16,8 +16,8 @@
   /* ---------- sample data ---------- */
   const T = { staff: [{ email: "demo@crispcoat", name: "Demo", role: "owner" }], bookings: [], weekly_hours: [], blocks: [], customers: [], vehicles: [],
     booking_series: [], products: [], job_usage: [], mileage_log: [], settings: [] };
-  for (let w = 0; w < 7; w++) T.weekly_hours.push({ weekday: w, hours: [6, 8, 10, 12, 14] });
-  T.settings.push({ key: "base", value: { address: "550 Oak Valley Pkwy, Beaumont, CA", lat: 33.9445, lng: -117.0081 } }, { key: "fuel", value: { mpg: 18, price: 4.75 } });
+  for (let w = 0; w < 7; w++) T.weekly_hours.push({ weekday: w, hours: Array.from({ length: 23 }, (_, i) => 6 + i / 2) });
+  T.settings.push({ key: "booking", value: { gap: 2 } }, { key: "base", value: { address: "550 Oak Valley Pkwy, Beaumont, CA", lat: 33.9445, lng: -117.0081 } }, { key: "fuel", value: { mpg: 18, price: 4.75 } });
   const towns = { Beaumont: [33.929, -116.977], Calimesa: [34.004, -117.061], Yucaipa: [34.034, -117.043], Redlands: [34.056, -117.182], Banning: [33.925, -116.876], "Cherry Valley": [33.972, -116.977] };
   const people = [
     ["Maria Lopez", "+19515550101", "12 Oak St", "Beaumont", [2019, "Honda", "Civic", "sedan", { engine: "2.0L 4-cyl", drive: "Front-Wheel Drive", class: "Midsize Cars", mpg_comb: 33 }, "Gray"]],
