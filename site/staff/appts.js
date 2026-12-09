@@ -6,6 +6,16 @@ function seriesText(sid) {
   const wd = DOW[fromKey(s.start_day).getDay()];
   return (s.every_weeks === 1 ? "Every " + wd : s.every_weeks === 2 ? "Every other " + wd : `Every ${s.every_weeks} weeks`) + (s.active ? "" : " (ended)");
 }
+// Which texts went out for this booking (from the texts column the text function fills in)
+function textLine(b) {
+  const t = Array.isArray(b.texts) ? b.texts : []; if (!t.length) return "";
+  const last = {}; t.forEach(x => (last[x.kind] = x));
+  return `<p class="texts">Texts: ${Object.keys(TEXT_NAMES).filter(k => last[k]).map(k => `<span class="${last[k].ok ? "ok" : "bad"}" title="${esc(new Date(last[k].at).toLocaleString())}">${TEXT_NAMES[k]} ${last[k].ok ? "✓" : "✕"}</span>`).join(" ")}</p>`;
+}
+function flash(cardEl, msg, bad) {
+  const p = document.createElement("p"); p.className = "note " + (bad ? "warn" : "lime"); p.textContent = msg; p.style.gridColumn = "1/-1";
+  cardEl.appendChild(p); setTimeout(() => p.remove(), 9000);
+}
 function card(b) {
   const tel = telOf(b.phone), v = b.vehicle_id && DB.vehicles.find(x => x.id === b.vehicle_id);
   const specs = v && window.VehiclePicker ? VehiclePicker.specLine(v.specs) : "";
@@ -20,10 +30,13 @@ function card(b) {
       ${specs ? `<p class="dim">${esc(specs)}</p>` : ""}
       <p>Quoted ${b.quoted == null ? "(needs a quote)" : money(b.quoted)} · Ref ${esc(b.ref)}${b.terms_accepted_at ? " · Agreed to terms" : ""}${done && chem ? ` · Chemicals ${money2(chem)}` : ""}</p>
       ${b.notes ? `<p>“${esc(b.notes)}”</p>` : ""}
+      ${textLine(b)}
     </div>
     <div class="acts">
       ${b.status === "new" ? `<button class="btn btn-sm btn-lime" data-set="confirmed">Confirm</button>` : ""}
-      ${["new", "confirmed"].includes(b.status) ? `<button class="btn btn-sm" data-set="done">Mark done</button>` : ""}
+      ${["new", "confirmed"].includes(b.status) ? `<button class="btn btn-sm ${b.day <= todayKey() ? "btn-lime" : ""}" data-start>Start detail</button>` : ""}
+      ${["new", "confirmed", "in_progress"].includes(b.status) ? `<button class="btn btn-sm ${b.status === "in_progress" ? "btn-lime" : ""}" data-finish>Finish detail</button>` : ""}
+      ${b.status === "done" ? `<button class="btn btn-sm" data-receipt>Text receipt</button>` : ""}
       ${b.status !== "cancelled" ? `<button class="btn btn-sm" data-set="cancelled">Cancel &amp; free time</button>` : `<button class="btn btn-sm" data-set="new">Restore</button>`}
       ${s && s.active ? `<button class="btn btn-sm" data-end-series="${esc(s.id)}" data-day="${esc(b.day)}">Stop repeating</button>` : ""}
       <label>Charged ($)<input type="number" min="0" step="1" inputmode="numeric" data-amount value="${b.amount ?? ""}" placeholder="${b.quoted ?? ""}"></label>
@@ -62,6 +75,29 @@ document.querySelector("main").addEventListener("click", async e => {
     await sb.rpc("end_series", { sid: es.dataset.endSeries, from_day: es.dataset.day });
     return loadAll();
   }
+  const st = e.target.closest("[data-start]");
+  if (st) {
+    const cardEl = st.closest("[data-ref]"), b = DB.bookings.find(x => x.ref === cardEl.dataset.ref);
+    if (!st.dataset.armed) { st.dataset.armed = "1"; st.textContent = `Tap again to start and text ${b.name.split(" ")[0]}`; setTimeout(() => { if (st.isConnected) { delete st.dataset.armed; st.textContent = "Start detail"; } }, 5000); return; }
+    st.disabled = true; st.textContent = "Starting…";
+    const { error } = await sb.from("bookings").update({ status: "in_progress" }).eq("ref", b.ref);
+    if (error) { st.disabled = false; st.textContent = /check|status/i.test(error.message) ? "Needs the texts database update" : "Couldn't save"; return; }
+    const res = b.phone ? await notify(b.ref, ["started"]) : { ok: false, error: "no_phone" };
+    await loadAll();
+    const again = document.querySelector(`[data-ref="${CSS.escape(b.ref)}"]`); if (again) flash(again, notifyMsg(res, b.name.split(" ")[0]), !res.ok);
+    return;
+  }
+  const fin = e.target.closest("[data-finish]");
+  if (fin) return finishDetail(DB.bookings.find(x => x.ref === fin.closest("[data-ref]").dataset.ref));
+  const rc = e.target.closest("[data-receipt]");
+  if (rc) {
+    const cardEl = rc.closest("[data-ref]"), b = DB.bookings.find(x => x.ref === cardEl.dataset.ref);
+    if (!rc.dataset.armed) { rc.dataset.armed = "1"; rc.textContent = "Tap again to send"; setTimeout(() => { if (rc.isConnected) { delete rc.dataset.armed; rc.textContent = "Text receipt"; } }, 5000); return; }
+    rc.disabled = true; rc.textContent = "Sending…";
+    const res = await notify(b.ref, ["receipt"]); await loadAll();
+    const again = document.querySelector(`[data-ref="${CSS.escape(b.ref)}"]`); if (again) flash(again, notifyMsg(res, b.name.split(" ")[0]), !res.ok);
+    return;
+  }
   const btn = e.target.closest("[data-set]"); if (!btn) return;
   const ref = btn.closest("[data-ref]").dataset.ref; btn.disabled = true;
   const { error } = await sb.from("bookings").update({ status: btn.dataset.set }).eq("ref", ref);
@@ -80,8 +116,8 @@ document.querySelector("main").addEventListener("change", async e => {
 document.addEventListener("click", e => { if (e.target.closest("[data-new-appt]")) newAppointment(); });
 
 function newAppointment(pre = {}) {
-  const f = { customer_id: null, name: "", phone: "", email: "", address: "", town: "Beaumont", vehicle_id: null, vinfo: null, newVehicle: false,
-    pkg: "plus", scope: "full", size: "sedan", other: OTHER_SERVICES[0], price: "", priceTouched: false, day: addDays(todayKey(), 1), hour: 8, repeat: 0, until: "", notes: "", status: "confirmed", ...pre };
+  const f = { textBooked: true, customer_id: null, name: "", phone: "", email: "", address: "", town: "Beaumont", vehicle_id: null, vinfo: null, newVehicle: false,
+    pkg: (PACKAGES.find(p => p.pick) || PACKAGES[0] || { id: "other" }).id, scope: "full", size: "sedan", other: OTHER_SERVICES[0], price: "", priceTouched: false, day: addDays(todayKey(), 1), hour: 8, repeat: 0, until: "", notes: "", status: "confirmed", ...pre };
   if (f.customer_id) { const c = DB.customers.find(x => x.id === f.customer_id); if (c) Object.assign(f, { name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "", town: c.town || "" }); }
   const cv = () => DB.vehicles.filter(v => v.customer_id === f.customer_id);
   if (f.customer_id && !f.vehicle_id && cv().length) f.vehicle_id = cv()[cv().length - 1].id;
@@ -123,6 +159,7 @@ function newAppointment(pre = {}) {
       ${+f.repeat ? `<div class="field"><label for="na-until">Until (optional)</label><input id="na-until" data-f="until" type="date" value="${esc(f.until)}"></div>
         <p class="note" style="grid-column:1/-1;margin:0">${esc(repeatSummary())}. Visits are put on the calendar about 6 months ahead and kept topped up. Taken or blocked dates are skipped. The customer is told repeat prices may vary and can go down for regulars or more cars, so adjust Charged on each visit as needed.</p>` : ""}
       <div class="field full"><label for="na-notes">Notes</label><textarea id="na-notes" data-f="notes">${esc(f.notes)}</textarea></div>
+      <div class="field full"><div class="checks"><label><input type="checkbox" id="na-text" ${f.textBooked ? "checked" : ""}> Text the customer a booking confirmation</label></div></div>
       <p class="err" id="naErr" style="grid-column:1/-1"></p>
       <div class="drawer-foot" style="grid-column:1/-1"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-lime">Save appointment</button></div>
     </form>`);
@@ -174,7 +211,7 @@ function newAppointment(pre = {}) {
     if (!f.address.trim()) return (err.textContent = "Add the address so it shows on the route.");
     if (!f.day) return (err.textContent = "Pick a day.");
     const veh = f.vehicle_id ? { id: f.vehicle_id } : f.vinfo && f.vinfo.make ? { year: f.vinfo.year, make: f.vinfo.make, model: f.vinfo.model, trim: f.vinfo.trim, size: f.vinfo.size, specs: f.vinfo.specs || {}, vin: f.vinfo.vin } : null;
-    const service = f.pkg === "other" ? f.other : f.pkg === "ceramic" ? "Ceramic / correction" : PKG_NAMES[f.pkg] + " · " + SCOPE_NAMES[f.scope];
+    const service = f.pkg === "other" ? f.other : f.pkg === "ceramic" ? "Ceramic / correction" : pkgName(f.pkg) + " · " + SCOPE_NAMES[f.scope];
     const j = {
       customer_id: f.customer_id, name: f.name.trim(), phone: digits ? "+1" + digits.slice(-10) : null, email: f.email.trim() || null, address: f.address.trim(), town: f.town.trim(),
       day: f.day, hour: +f.hour, service, size: f.size, pkg: f.pkg, scope: f.pkg === "other" ? "full" : f.scope, quoted: f.price === "" ? null : Math.round(+f.price),
@@ -187,7 +224,10 @@ function newAppointment(pre = {}) {
     const { data, error } = await sb.rpc("book_job", { j });
     btn.disabled = false; btn.textContent = "Save appointment";
     if (error) { err.textContent = error.code === "23505" ? "That start time is already booked. Pick another time." : /book_job|function/i.test(error.message) ? "The December database update hasn't been run yet." : "Couldn't save: " + error.message; return; }
+    f.textBooked = !!($("#na-text") && $("#na-text").checked);
+    const texted = f.textBooked && j.phone && data && data.ref ? await notify(data.ref, ["booked"]) : null;
     closeDrawer(); await loadAll();
+    if (texted) { const c = document.querySelector(`[data-ref="${CSS.escape(data.ref)}"]`); if (c) flash(c, notifyMsg(texted, j.name.split(" ")[0]), !texted.ok); }
     if (data && data.series_id) {
       const sk = (data.repeats_skipped || []).length;
       $("#apptList").insertAdjacentHTML("beforebegin", `<p class="note lime" id="naMsg">Saved, plus ${data.repeats_booked} repeat visit${data.repeats_booked === 1 ? "" : "s"}${sk ? `. Skipped ${sk} date${sk === 1 ? "" : "s"} that ${sk === 1 ? "was" : "were"} taken or blocked: ${(data.repeats_skipped || []).map(dayLabel).join(", ")}` : ""}.</p>`);
@@ -195,4 +235,45 @@ function newAppointment(pre = {}) {
     }
   }
   render();
+}
+
+/* ---------- Finish a detail: amount, how they paid, and the done + receipt texts ---------- */
+const PAY_METHODS = ["Cash", "Card", "Zelle", "Venmo", "Cash App", "Apple Pay", "Check", "Other"];
+function finishDetail(b) {
+  if (!b) return;
+  const first = b.name.split(" ")[0], amt = b.amount != null ? b.amount : b.quoted;
+  openDrawer("Finish detail", `<form class="form" id="fdForm">
+    <p class="note" style="grid-column:1/-1;margin:0">${esc(b.name)} · ${esc(b.service)}${b.vehicle ? " · " + esc(b.vehicle) : ""}</p>
+    <div class="field"><label for="fd-amt">Charged ($)</label><input id="fd-amt" type="number" min="0" step="1" inputmode="numeric" value="${amt ?? ""}" placeholder="Amount"></div>
+    <div class="field"><label for="fd-pay">Paid with</label><select id="fd-pay"><option value="">Not paid yet</option>${PAY_METHODS.map(m => `<option ${m === b.paid_with ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+    <div class="field full"><span class="flabel">Texts to ${esc(first)}</span><div class="checks">
+      <label><input type="checkbox" id="fd-done" checked> "Your car is done"</label>
+      <label><input type="checkbox" id="fd-rc" checked> Receipt</label></div>
+      ${b.phone ? "" : `<p class="note warn" style="margin:6px 0 0">No mobile number on this booking, so no texts can go out.</p>`}</div>
+    <div class="field full"><span class="flabel">Receipt preview</span><pre class="receipt" id="fdPrev"></pre></div>
+    <p class="err" id="fdErr" style="grid-column:1/-1"></p>
+    <div class="drawer-foot" style="grid-column:1/-1"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-lime" id="fdSave">Mark done</button></div>
+  </form>`);
+  const form = $("#fdForm");
+  const preview = () => {
+    const a = $("#fd-amt").value, pay = $("#fd-pay").value, any = $("#fd-done").checked || $("#fd-rc").checked;
+    $("#fdPrev").textContent = `Crisp Coat Detailing receipt\n${dayLabel(b.day)} · Ref ${b.ref}\n${b.service}${b.vehicle ? "\n" + b.vehicle : ""}\nTotal: ${a === "" ? "see invoice" : "$" + Math.round(+a)}${pay ? "\nPaid: " + pay : ""}\nThank you! Questions? (840) 278-3041`;
+    $("#fdPrev").parentElement.hidden = !$("#fd-rc").checked;
+    $("#fdSave").textContent = any && b.phone ? "Mark done and text " + first : "Mark done";
+  };
+  form.addEventListener("input", preview); form.addEventListener("change", preview); preview();
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = $("#fdSave"), err = $("#fdErr"), a = $("#fd-amt").value;
+    const upd = { status: "done", amount: a === "" ? null : Math.max(0, Math.round(+a)), paid_with: $("#fd-pay").value || null };
+    btn.disabled = true; btn.textContent = "Saving…"; err.textContent = "";
+    let { error } = await sb.from("bookings").update(upd).eq("ref", b.ref);
+    if (error && /paid_with/.test(error.message || "")) { delete upd.paid_with; ({ error } = await sb.from("bookings").update(upd).eq("ref", b.ref)); }
+    if (error) { btn.disabled = false; preview(); err.textContent = "Couldn't save: " + error.message; return; }
+    const kinds = [$("#fd-done").checked && "finished", $("#fd-rc").checked && "receipt"].filter(Boolean);
+    const res = kinds.length && b.phone ? await notify(b.ref, kinds) : null;
+    closeDrawer(); await loadAll();
+    const c = document.querySelector(`[data-ref="${CSS.escape(b.ref)}"]`);
+    if (c) flash(c, res ? notifyMsg(res, first) : "Marked done.", res && !res.ok);
+  });
 }
