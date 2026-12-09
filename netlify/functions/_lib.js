@@ -1,5 +1,5 @@
 // Shared helpers for the booking functions. Secrets come from Netlify env vars:
-// SUPABASE_URL, SUPABASE_SERVICE_KEY, TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM, OWNER_PHONES, TZ_NAME
+// SUPABASE_URL, SUPABASE_SERVICE_KEY, TELNYX_API_KEY + TELNYX_FROM (or TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM), OWNER_PHONES, TZ_NAME
 const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
 const TZ = process.env.TZ_NAME || "America/Los_Angeles";
 
@@ -20,16 +20,35 @@ function e164(p) {
   return null;
 }
 
+// Texts go out through Telnyx (TELNYX_API_KEY + TELNYX_FROM) or Twilio (TWILIO_SID + TWILIO_TOKEN + TWILIO_FROM),
+// whichever is set up in Netlify. With neither, nothing is sent and the result says texting_off.
+const textingProvider = () =>
+  process.env.TELNYX_API_KEY && process.env.TELNYX_FROM ? "telnyx" :
+  process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_FROM ? "twilio" : null;
 async function sms(to, body) {
-  const num = e164(to); if (!num) return { ok: false, error: "bad number" };
-  if (!process.env.TWILIO_SID || !process.env.TWILIO_TOKEN || !process.env.TWILIO_FROM) return { ok: false, error: "texting_off" }; // texts switch on once Twilio keys are added
-  const auth = Buffer.from(process.env.TWILIO_SID + ":" + process.env.TWILIO_TOKEN).toString("base64");
-  const r = await fetch(`${process.env.TWILIO_API || "https://api.twilio.com"}/2010-04-01/Accounts/${process.env.TWILIO_SID}/Messages.json`, {
-    method: "POST",
-    headers: { Authorization: "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ To: num, From: process.env.TWILIO_FROM, Body: body }),
-  });
-  return { ok: r.ok, status: r.status };
+  const num = e164(to); if (!num) return { ok: false, error: "bad_number" };
+  const p = textingProvider();
+  if (!p) return { ok: false, error: "texting_off" };
+  try {
+    if (p === "telnyx") {
+      const r = await fetch(`${process.env.TELNYX_API || "https://api.telnyx.com"}/v2/messages`, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.TELNYX_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: process.env.TELNYX_FROM, to: num, text: body,
+          ...(process.env.TELNYX_PROFILE_ID ? { messaging_profile_id: process.env.TELNYX_PROFILE_ID } : {}) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      return r.ok ? { ok: true, id: j.data && j.data.id } : { ok: false, status: r.status, error: (j.errors && j.errors[0] && (j.errors[0].detail || j.errors[0].title)) || "send_failed" };
+    }
+    const auth = Buffer.from(process.env.TWILIO_SID + ":" + process.env.TWILIO_TOKEN).toString("base64");
+    const r = await fetch(`${process.env.TWILIO_API || "https://api.twilio.com"}/2010-04-01/Accounts/${process.env.TWILIO_SID}/Messages.json`, {
+      method: "POST",
+      headers: { Authorization: "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ To: num, From: process.env.TWILIO_FROM, Body: body }),
+    });
+    const j = await r.json().catch(() => ({}));
+    return r.ok ? { ok: true, id: j.sid } : { ok: false, status: r.status, error: j.message || "send_failed" };
+  } catch (e) { return { ok: false, error: "send_failed" }; }
 }
 
 // Is the caller a logged-in staff member? Checks the Supabase login token sent by the staff page.
@@ -59,4 +78,4 @@ const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); 
 const dayLabel = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const json = (status, data) => ({ statusCode: status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(data) });
 
-module.exports = { bookingGap, sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };
+module.exports = { bookingGap, textingProvider, sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };

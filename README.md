@@ -12,6 +12,7 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
 | `netlify/functions/vehicles.js` | Vehicle data (EPA fueleconomy.gov + NHTSA vPIC, free, no keys), cached at Netlify's edge. |
 | `netlify/functions/geo.js` | Staff-only address lookup (US Census, OpenStreetMap backup) and routing (OSRM). Free, no keys. |
 | `netlify/functions/prices.js` | Public `GET /api/prices`: the package prices set on the staff Prices tab (settings key `prices`). The booking page falls back to its built-in prices. |
+| `netlify/functions/notify.js` | Staff-only `POST /api/notify`: texts a customer (started, finished, receipt, booked) and records it on the booking. Message wording is in `_texts.js`. |
 | `netlify/functions/series-topup.js` | Runs daily: keeps repeat bookings on the calendar about 6 months ahead. |
 | `supabase/migrations/` | Database updates to run after `schema.sql`, in date order. |
 | `site/config.js` | Supabase URL + public anon key for the staff page (fill in at go-live). |
@@ -31,16 +32,17 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
    - Authentication > Users > Add user, for each staff member (email + password).
    - Table `staff`: add a row per staff email (role `owner` for Anthny).
    - Settings > API: copy the Project URL, the `anon` key (goes in `site/config.js`, it is public by design) and the `service_role` key (secret, goes in Netlify only).
-3. **Twilio**: buy a local number. Register it for US business texting (A2P 10DLC, sole proprietor or standard brand; about $20 one time, approval takes days to a couple of weeks). Copy Account SID, Auth Token and the number.
+3. **Texting (Telnyx, cheapest)**: in Telnyx buy a toll-free number (about $1.10/month), create a Messaging Profile and attach the number, then submit Toll-Free Verification (free, a few days). Copy an API key and the number. Twilio still works instead (`TWILIO_*` below) if you'd rather.
 4. **Netlify** (free): import the GitHub repo. Site settings > Environment variables:
    - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
-   - `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` (the Twilio number, like +19515550000)
+   - `TELNYX_API_KEY`, `TELNYX_FROM` (the Telnyx number, like +18885550000), optional `TELNYX_PROFILE_ID`
+   - or `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` for Twilio. Telnyx wins when both are set.
    - `OWNER_PHONES` (the phone(s) that get a text for every booking, comma separated)
    - `TZ_NAME` = `America/Los_Angeles`
 5. **Domain**: point the domain at Netlify (Domain settings). HTTPS is automatic.
 6. **Test** one booking with your own phone, check both texts arrive and it shows in `/staff`, then cancel it there.
 
-Never paste the `service_role` key or Twilio token into the site files or a chat message: they go only in Netlify's environment variables.
+Never paste the `service_role` key, the Telnyx API key or the Twilio token into the site files or a chat message: they go only in Netlify's environment variables.
 
 ## Editing the public page
 Since go-live, `site/index.html` is edited directly (it has the hosted booking, vehicle picker and repeat visits). `make_hosted.py` / `assemble.sh` only rebuild the old artifact version and would overwrite those changes.
