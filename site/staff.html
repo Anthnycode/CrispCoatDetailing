@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Crisp Coat Staff</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
@@ -16,13 +17,14 @@ h1, h2, h3 { font-family: var(--display); font-style: italic; font-weight: 800; 
 button, input, select, textarea { font: inherit; color: inherit; }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 header { border-bottom: 1px solid var(--line); background: var(--bg-2); position: sticky; top: 0; z-index: 5; }
-header .wrap { display: flex; align-items: center; gap: 16px; min-height: 64px; flex-wrap: wrap; }
+header .wrap { display: flex; align-items: center; gap: 12px; min-height: 64px; flex-wrap: wrap; }
 header h1 { font-size: 26px; }
 header h1 span { color: var(--lime); }
 nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
-nav button { background: none; border: 0; padding: 10px 14px; font-weight: 700; color: var(--mute); cursor: pointer; border-bottom: 2px solid transparent; }
+nav button { background: none; border: 0; padding: 10px 10px; font-weight: 700; color: var(--mute); cursor: pointer; border-bottom: 2px solid transparent; }
 nav button[aria-current="page"] { color: var(--text); border-color: var(--lime); }
 .who { color: var(--dim); font-size: 14px; }
+@media (max-width: 1500px) and (min-width: 761px) { header .who { display: none; } }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 10px 16px; border-radius: 2px; border: 1px solid var(--line); background: var(--bg-3); cursor: pointer; }
 .btn:hover { border-color: var(--mute); }
 .btn-lime { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
@@ -44,7 +46,10 @@ section[hidden] { display: none; }
 .when small { color: var(--mute); }
 .card h3 { font: 700 17px/1.3 var(--body); text-transform: none; font-style: normal; }
 .card p { margin: 2px 0 0; color: var(--mute); font-size: 15px; }
-.card a { color: var(--text); }
+.card a, main a, .drawer a { color: var(--text); }
+a.btn { text-decoration: none; }
+.leaflet-control-attribution { background: rgba(9,12,11,.8) !important; color: var(--dim) !important; }
+.leaflet-control-attribution a { color: var(--mute) !important; }
 .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
 .acts label { font-size: 12px; color: var(--mute); }
 .acts input { width: 100%; background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; }
@@ -69,10 +74,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .panel { background: var(--bg-2); border: 1px solid var(--line); padding: 18px; }
 .panel h3 { font-size: 24px; margin-bottom: 12px; }
-.hours { display: grid; grid-template-columns: 90px repeat(5, 1fr); gap: 6px; align-items: center; }
-.hours .h { font-size: 12px; color: var(--mute); text-align: center; }
-.hours button { border: 1px solid var(--line); background: var(--bg); padding: 8px 0; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--dim); }
-.hours button[aria-pressed="true"] { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
+.hours { display: grid; grid-template-columns: 72px repeat(7, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
+.hours .h { font-size: 12px; color: var(--mute); text-align: right; padding-right: 8px; align-self: center; font-variant-numeric: tabular-nums; }
+.hours .h.half { color: var(--dim); }
+.hours button { border: 1px solid var(--line); background: var(--bg); height: 26px; padding: 0; cursor: pointer; }
+.hours button:hover { border-color: var(--mute); }
+.hours button[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); }
+.hours .dayhead { height: auto; padding: 6px 0; font-weight: 700; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 2px solid var(--line); }
+.hours .dayhead small { display: block; font-size: 11px; font-weight: 600; color: var(--dim); }
+.hours .dayhead:hover { border-bottom-color: var(--lime); }
 .calhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .calhead b { font-size: 18px; }
 .calnav { width: 40px; height: 40px; border: 1px solid var(--line); background: var(--bg); color: inherit; font-size: 22px; cursor: pointer; }
@@ -99,6 +109,122 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .err.ok { color: var(--lime); }
 .err { color: var(--bad); min-height: 1.5em; margin: 8px 0 0; font-size: 14px; }
 .note { color: var(--dim); font-size: 14px; margin-top: 10px; }
+/* forms */
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field > label, .flabel { font-size: 12px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.field input, .field select, .field textarea, .inp { width: 100%; background: var(--bg); border: 1px solid var(--line); padding: 10px 12px; border-radius: 0; }
+.field textarea { min-height: 70px; resize: vertical; }
+.field input:focus, .field select:focus, .field textarea:focus, .inp:focus { outline: none; border-color: var(--lime); }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form h4 { grid-column: 1 / -1; margin: 10px 0 0; font: 800 italic 20px/1 var(--display); text-transform: uppercase; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.muted { color: var(--mute); }
+.dim { color: var(--dim); }
+.lime { color: var(--lime); }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.pill.repeat { color: var(--text); border-color: var(--dim); }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); color: var(--mute); }
+.checks { display: flex; gap: 6px; flex-wrap: wrap; }
+.checks label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); padding: 7px 10px; cursor: pointer; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 600; }
+.checks input { accent-color: var(--lime); width: auto; }
+/* drawer */
+.drawer { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; background: rgba(0,0,0,.55); }
+.drawer[hidden] { display: none; }
+.drawer > div { width: min(620px, 100%); height: 100%; overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--line); padding: 22px 22px 60px; }
+.drawer h2 { font-size: 34px; }
+.drawer-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.drawer-top .x { margin-left: auto; width: 40px; height: 40px; background: none; border: 1px solid var(--line); font-size: 22px; cursor: pointer; }
+.drawer-foot { position: sticky; bottom: -60px; display: flex; gap: 8px; justify-content: flex-end; padding: 14px 0; margin-top: 18px; background: var(--bg-2); border-top: 1px solid var(--line); }
+/* vehicle picker */
+.vp { display: grid; gap: 10px; grid-column: 1 / -1; }
+.vp-grid { display: grid; grid-template-columns: 96px 1fr 1fr; gap: 10px; }
+.vp-row { display: flex; gap: 8px; }
+.vp-row .btn { white-space: nowrap; }
+.vp-specs { margin: 0; color: var(--mute); font-size: 14px; }
+.vp-err { margin: 0; color: var(--warn); font-size: 14px; }
+.vp-link { justify-self: start; background: none; border: 0; padding: 0; color: var(--mute); font-size: 13px; text-decoration: underline; cursor: pointer; }
+/* search results */
+.results[hidden] { display: none; }
+.results { display: grid; border: 1px solid var(--line); max-height: 240px; overflow-y: auto; }
+.results button { text-align: left; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; cursor: pointer; }
+.results button:hover, .results button:focus-visible { background: var(--bg-3); }
+.results small { color: var(--mute); display: block; }
+/* customers */
+.cust { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; text-align: left; width: 100%; background: var(--bg-2); border: 1px solid var(--line); padding: 14px 16px; cursor: pointer; }
+.cust:hover { border-color: var(--dim); }
+.cust b { font-size: 17px; }
+.cust small { color: var(--mute); }
+.cust .num { text-align: right; font-variant-numeric: tabular-nums; }
+.vcard { border: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 2px; background: var(--bg); }
+.vcard b { font-size: 16px; }
+.vcard small { color: var(--mute); }
+/* inventory */
+.meter { height: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 6px; min-width: 90px; }
+.meter i { display: block; height: 100%; background: var(--lime); }
+.meter.low i { background: var(--warn); }
+td small { color: var(--mute); display: block; }
+.tbl-wrap { overflow-x: auto; }
+/* maps */
+#map { height: 460px; border: 1px solid var(--line); background: #0d1211; }
+#map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+.leaflet-container { font: inherit; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--bg-2); color: var(--text); border-radius: 0; }
+.pin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--lime); color: var(--lime-ink); font-weight: 800; font-size: 14px; border: 2px solid var(--bg); }
+.pin.home { background: var(--text); }
+.stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.stops li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stops .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--lime-ink); font-weight: 800; font-size: 13px; }
+.stops .n.home { background: var(--text); }
+.stops small { color: var(--mute); display: block; }
+.stops .mi { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.maps-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; align-items: start; }
+/* analytics */
+.chart2 { display: flex; align-items: end; gap: 8px; height: 220px; border-bottom: 1px solid var(--line); padding-top: 18px; }
+.chart2 .col { flex: 1; display: flex; align-items: end; justify-content: center; gap: 3px; height: 100%; cursor: pointer; background: none; border: 0; padding: 0 2px; position: relative; }
+.chart2 .col:hover { background: var(--bg-3); }
+.chart2 .col[aria-pressed="true"] { background: var(--bg-3); outline: 1px solid var(--line); }
+.chart2 .rev { width: 42%; background: var(--lime); min-height: 1px; }
+.chart2 .cost { width: 42%; display: flex; flex-direction: column-reverse; min-height: 1px; }
+.chart2 .cost i { display: block; width: 100%; }
+.c-chem { background: var(--warn); }
+.c-fuel { background: #7fa7c9; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--mute); margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+td.pos { color: var(--lime); }
+.amts td, .amts th { padding: 5px 6px; }
+.amts input { width: 84px; padding: 8px; text-align: right; }
+.pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pbox { border: 1px solid var(--line); padding: 14px 14px 8px; }
+.pbox h4 { margin: 0 0 8px; font: 800 italic 20px/1 var(--display); text-transform: uppercase; }
+.ptable { width: 100%; }
+.ptable th { text-align: left; font-size: 11px; padding: 4px 6px; }
+.ptable td { padding: 5px 4px; border-bottom: 0; }
+.ptable td[data-full] { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lime); white-space: nowrap; }
+@media (max-width: 1100px) { .pgrid { grid-template-columns: 1fr; } }
+.money-in { position: relative; }
+.money-in span { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
+.money-in input { width: 100%; min-width: 64px; max-width: 96px; padding: 8px 6px 8px 22px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.money-in input::-webkit-inner-spin-button, .money-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ptable td .psum { display: block; font-size: 11px; color: var(--dim); margin-top: 3px; white-space: nowrap; }
+.full-in input { border-color: rgba(200,240,49,.45); color: var(--lime); font-weight: 700; }
+.price-foot { margin-top: 16px; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.price-foot .linkbtn { margin: 0; }
+.price-foot .note { margin: 0; }
+.field > .flabel { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.line svg { display: block; width: 100%; height: auto; overflow: visible; }
+.line text { fill: var(--dim); font: 600 11px var(--body); }
+.pie { display: grid; grid-template-columns: 170px 1fr; gap: 20px; align-items: center; }
+.pie svg { width: 170px; height: 170px; }
+.pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pie li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center; font-size: 15px; }
+.pie li i { width: 12px; height: 12px; }
+.pie li b { font-variant-numeric: tabular-nums; }
+.pie li small { color: var(--mute); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+@media (max-width: 520px) { .pie { grid-template-columns: 1fr; justify-items: center; } .pie ul { width: 100%; } }
+td.neg { color: var(--bad); }
 input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 @media (max-width: 760px) {
   .card { grid-template-columns: 1fr; }
@@ -109,7 +235,12 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
   header nav { margin-left: 0; width: 100%; overflow-x: auto; flex-wrap: nowrap; order: 3; }
   header nav button { white-space: nowrap; padding: 10px 10px; }
   header .who { margin-left: auto; }
-  .hours { grid-template-columns: 64px repeat(5, 1fr); }
+  .hours { grid-template-columns: 62px repeat(7, minmax(0, 1fr)); }
+  .form { grid-template-columns: 1fr; }
+  .maps-grid { grid-template-columns: 1fr; }
+  #map { height: 340px; }
+  .vp-grid { grid-template-columns: 1fr 1fr; }
+  .vp-grid .field:first-child { grid-column: 1 / -1; }
 }
 </style>
 </head>
@@ -117,7 +248,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 
 <div id="login" class="login" hidden>
   <h1>Staff <span style="color:var(--lime)">login</span></h1>
-  <p>Crisp Coat appointments, income and hours.</p>
+  <p>Crisp Coat appointments, customers, routes, inventory and analytics.</p>
   <form id="loginForm">
     <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
     <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
@@ -143,7 +274,11 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
     <h1>Crisp Coat <span>Staff</span></h1>
     <nav>
       <button data-tab="appts" aria-current="page">Appointments</button>
-      <button data-tab="income">Income</button>
+      <button data-tab="customers">Customers</button>
+      <button data-tab="maps">Maps</button>
+      <button data-tab="inventory">Inventory</button>
+      <button data-tab="analytics">Analytics</button>
+      <button data-tab="prices">Prices</button>
       <button data-tab="avail">Availability</button>
     </nav>
     <span class="who" id="who"></span>
@@ -153,29 +288,91 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
   <main class="wrap">
     <section id="appts">
       <div class="bar"><h2>Appointments</h2>
-        <div class="seg" id="apptRange"><button data-r="upcoming" aria-pressed="true">Upcoming</button><button data-r="today" aria-pressed="false">Today</button><button data-r="past" aria-pressed="false">Past</button><button data-r="all" aria-pressed="false">All</button></div>
+        <div class="row">
+          <div class="seg" id="apptRange"><button data-r="upcoming" aria-pressed="true">Upcoming</button><button data-r="today" aria-pressed="false">Today</button><button data-r="past" aria-pressed="false">Past</button><button data-r="all" aria-pressed="false">All</button></div>
+          <button class="btn btn-lime" data-new-appt>New appointment</button>
+        </div>
       </div>
       <div class="stats" id="apptStats"></div>
       <div class="list" id="apptList"></div>
     </section>
 
-    <section id="income" hidden>
-      <div class="bar"><h2>Income</h2>
-        <div class="seg" id="incRange"><button data-r="week" aria-pressed="false">Weeks</button><button data-r="month" aria-pressed="true">Months</button></div>
+    <section id="customers" hidden>
+      <div class="bar"><h2>Customers</h2>
+        <div class="row"><input class="inp" id="custQ" type="search" placeholder="Search name, phone, vehicle" style="width:260px"><button class="btn btn-lime" data-new-cust>Add customer</button></div>
       </div>
-      <div class="stats" id="incStats"></div>
+      <div class="stats" id="custStats"></div>
+      <div class="list" id="custList"></div>
+    </section>
+
+    <section id="maps" hidden>
+      <div class="bar"><h2>Maps</h2>
+        <div class="row" id="mapDay"></div>
+      </div>
+      <div class="stats" id="mapStats"></div>
+      <div class="maps-grid">
+        <div>
+          <div id="map"></div>
+          <p class="note" id="mapNote"></p>
+        </div>
+        <div class="panel" id="routePanel"></div>
+      </div>
+      <div class="grid2" style="margin-top:18px">
+        <div class="panel" id="mileage"></div>
+        <div class="panel" id="mapSettings"></div>
+      </div>
+    </section>
+
+    <section id="inventory" hidden>
+      <div class="bar"><h2>Inventory</h2><button class="btn btn-lime" data-new-product>Add chemical</button></div>
+      <div class="stats" id="invStats"></div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>Chemical</th><th>On hand</th><th>Used on</th><th class="num">Per vehicle</th><th class="num">Cost / job</th><th></th></tr></thead><tbody id="invRows"></tbody></table></div>
+      <div class="panel tbl-wrap" style="margin-top:18px"><h3>Chemical cost per package</h3>
+        <p class="who" style="margin:0 0 12px">What one job uses, from the amounts above. Full detail = exterior + interior.</p>
+        <table><thead><tr><th>Package</th><th class="num">Sedan</th><th class="num">Mid Size</th><th class="num">SUV / Truck</th></tr></thead><tbody id="invMatrix"></tbody></table></div>
+    </section>
+
+    <section id="analytics" hidden>
+      <div class="bar"><h2>Analytics</h2>
+        <div class="seg" id="anRange"><button data-r="week" aria-pressed="false">Weeks</button><button data-r="month" aria-pressed="true">Months</button></div>
+      </div>
+      <div class="stats" id="anStats"></div>
       <div class="panel">
-        <div class="chart" id="chart"></div><div class="chart-x" id="chartX"></div>
-        <p class="note">Counts finished jobs. Uses the amount charged when staff entered one, otherwise the price quoted at booking.</p>
+        <div class="chart2" id="anChart"></div><div class="chart-x" id="anX"></div>
+        <div class="legend"><span><i style="background:var(--lime)"></i>Income</span><span><i class="c-chem"></i>Chemicals</span><span><i class="c-fuel"></i>Fuel</span><span class="dim">Tap a bar to see its details below.</span></div>
+        <p class="note">Counts finished jobs. Income is the amount charged (or the quoted price if none was entered). Chemicals come from Inventory amounts when a job is marked done. Fuel comes from logged miles on the Maps tab.</p>
       </div>
-      <div class="panel" style="margin-top:18px"><h3>By service</h3><table><thead><tr><th>Service</th><th class="num">Jobs</th><th class="num">Income</th></tr></thead><tbody id="bySvc"></tbody></table></div>
+      <div class="panel" style="margin-top:18px"><h3>Trend</h3>
+        <div id="anLine"></div>
+        <div class="legend"><span><i style="background:var(--lime)"></i>Income</span><span><i style="background:var(--text)"></i>Profit</span><span><i class="c-chem"></i>Costs</span></div>
+      </div>
+      <div class="grid2" style="margin-top:18px">
+        <div class="panel"><h3 id="anPie1H">Where the money goes</h3><div class="pie" id="anPie1"></div></div>
+        <div class="panel"><h3 id="anPie2H">Income by package</h3><div class="pie" id="anPie2"></div></div>
+      </div>
+      <div class="panel tbl-wrap" style="margin-top:18px"><h3 id="anDetailsH">Details</h3>
+        <table><thead><tr><th>Day</th><th>Customer</th><th>Service</th><th class="num">Income</th><th class="num">Chemicals</th><th class="num">Fuel</th><th class="num">Profit</th></tr></thead><tbody id="anRows"></tbody></table></div>
+      <div class="panel tbl-wrap" style="margin-top:18px"><h3>By package</h3>
+        <table><thead><tr><th>Package</th><th class="num">Jobs</th><th class="num">Income</th><th class="num">Avg cost</th><th class="num">Avg profit</th></tr></thead><tbody id="anPkg"></tbody></table></div>
+    </section>
+
+    <section id="prices" hidden>
+      <div class="bar"><h2>Prices</h2></div>
+      <div class="panel">
+        <p class="who" style="margin:0 0 14px">What the booking page shows for each package. Appointments already booked keep the price they were booked at.</p>
+        <form id="priceForm"></form>
+      </div>
     </section>
 
     <section id="avail" hidden>
       <div class="bar"><h2>Availability</h2></div>
       <div class="grid2">
         <div class="panel"><h3>Weekly hours</h3>
-          <p class="who" style="margin:0 0 12px">Start times offered each week. Tap to turn one on or off.</p>
+          <p class="who" style="margin:0 0 12px">Start times customers can pick, every 30 minutes. Tap a time to open or close it, or tap a day to open or close the whole day.</p>
+          <div class="field" style="margin:0 0 14px"><label for="gapSel">Each job holds</label>
+            <div class="row" style="gap:12px;align-items:center"><select id="gapSel" style="width:160px"></select><span class="note" id="gapMsg" style="margin:0"></span></div>
+            <p class="note" style="margin:6px 0 0">Customers can't book a start time within this long of another job, so a 9:00 job with 2 hours keeps 7:30 to 10:30 free. You can still book any time yourself.</p></div>
+          <p class="err" id="weeklyMsg"></p>
           <div class="hours" id="weekly"></div>
         </div>
         <div class="panel"><h3>Days off &amp; blocked times</h3>
@@ -189,234 +386,22 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
   </main>
 </div>
 
+<div class="drawer" id="drawer" hidden><div role="dialog" aria-modal="true" aria-labelledby="drawerH"></div></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="config.js"></script>
-<script>
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = n => "$" + Math.round(n || 0).toLocaleString("en-US");
-const hourLabel = h => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
-const ALL_HOURS = [6, 8, 10, 12, 14];
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
-const dayLabel = k => fromKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-const todayKey = () => dkey(new Date());
-const value = b => b.amount != null ? +b.amount : (b.quoted != null ? +b.quoted : 0);
-
-// An invite or reset link lands here with its token in the address; read it before the client consumes it.
-const LINK = new URLSearchParams(location.hash.slice(1));
-const LINK_TYPE = LINK.get("type"), LINK_ERR = LINK.get("error_code") || LINK.get("error");
-const sb = window.supabase.createClient(window.CC_CONFIG.supabaseUrl, window.CC_CONFIG.supabaseAnonKey);
-let bookings = [], weekly = [], blocks = [], apptRange = "upcoming", incRange = "month", calDay = null, calM = 0;
-const CAL_MONTHS = 12; // staff can set availability up to a year ahead
-
-/* ---------- auth ---------- */
-async function start() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (LINK_ERR && !session) return showLogin("That link has expired or was already used. Use \"Forgot your password?\" to get a new one.");
-  if (session && (LINK_TYPE === "invite" || LINK_TYPE === "recovery") && !start.pwDone) return showSetPw(session.user.email);
-  if (!session) return showLogin();
-  const { data: me } = await sb.from("staff").select("email,name").eq("email", session.user.email).maybeSingle();
-  if (!me) { await sb.auth.signOut(); return showLogin("That login isn't on the staff list yet."); }
-  $("#who").textContent = me.name || me.email;
-  $("#login").hidden = true; $("#app").hidden = false;
-  await loadAll();
-  sb.channel("bk").on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, loadAll).subscribe();
-}
-function showLogin(msg = "") { $("#app").hidden = true; $("#setpw").hidden = true; $("#login").hidden = false; $("#loginErr").classList.remove("ok"); $("#loginErr").textContent = msg; }
-function showSetPw(email) {
-  $("#app").hidden = true; $("#login").hidden = true; $("#setpw").hidden = false;
-  $("#setpwFor").textContent = "For " + email + ". Only you will know it. Use at least 8 characters.";
-  $("#np1").focus();
-}
-$("#setpwForm").addEventListener("submit", async e => {
-  e.preventDefault(); const a = $("#np1").value, b = $("#np2").value;
-  if (a.length < 8) return ($("#setpwErr").textContent = "Use at least 8 characters.");
-  if (a !== b) return ($("#setpwErr").textContent = "Those two don't match.");
-  const btn = e.submitter; btn.disabled = true; btn.textContent = "Saving…";
-  const { error } = await sb.auth.updateUser({ password: a });
-  btn.disabled = false; btn.textContent = "Save password";
-  if (error) return ($("#setpwErr").textContent = /different/i.test(error.message) ? "Pick a password you haven't used here before." : "Couldn't save that password. Try again.");
-  start.pwDone = true; history.replaceState(null, "", location.pathname); $("#setpw").hidden = true; start();
-});
-$("#forgot").addEventListener("click", async () => {
-  const email = $("#em").value.trim();
-  if (!email) { $("#loginErr").textContent = "Type your email above first."; return $("#em").focus(); }
-  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/staff" });
-  $("#loginErr").classList.add("ok");
-  $("#loginErr").textContent = "If that email is on the staff list, a link to set a new password is on its way.";
-});
-sb.auth.onAuthStateChange((event, session) => { if (event === "PASSWORD_RECOVERY" && session && !start.pwDone) showSetPw(session.user.email); });
-$("#loginForm").addEventListener("submit", async e => {
-  e.preventDefault(); $("#loginErr").textContent = "";
-  const { error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value });
-  if (error) return ($("#loginErr").textContent = "Email or password didn't match.");
-  start();
-});
-$("#logout").addEventListener("click", async () => { await sb.auth.signOut(); showLogin(); });
-
-/* ---------- data ---------- */
-async function loadAll() {
-  const [b, w, k] = await Promise.all([
-    sb.from("bookings").select("*").order("day", { ascending: true }).order("hour", { ascending: true }),
-    sb.from("weekly_hours").select("*").order("weekday"),
-    sb.from("blocks").select("*").gte("day", todayKey()),
-  ]);
-  bookings = b.data || []; weekly = w.data || []; blocks = k.data || [];
-  renderAll();
-}
-function renderAll() { renderAppts(); renderIncome(); renderAvail(); }
-
-/* ---------- tabs ---------- */
-document.querySelector("nav").addEventListener("click", e => {
-  const b = e.target.closest("[data-tab]"); if (!b) return;
-  document.querySelectorAll("nav button").forEach(x => x.toggleAttribute("aria-current", x === b) || x.removeAttribute("aria-current"));
-  b.setAttribute("aria-current", "page");
-  document.querySelectorAll("main section").forEach(s => (s.hidden = s.id !== b.dataset.tab));
-});
-function segPick(id, cb) {
-  $(id).addEventListener("click", e => {
-    const b = e.target.closest("[data-r]"); if (!b) return;
-    $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
-    cb(b.dataset.r);
-  });
-}
-segPick("#apptRange", r => { apptRange = r; renderAppts(); });
-segPick("#incRange", r => { incRange = r; renderIncome(); });
-
-/* ---------- appointments + leads ---------- */
-function card(b) {
-  const tel = b.phone.replace(/[^\d+]/g, "");
-  return `<article class="card ${b.status === "new" ? "new" : ""}" data-ref="${esc(b.ref)}">
-    <div class="when"><b>${hourLabel(b.hour)}</b><small>${esc(dayLabel(b.day))}</small></div>
-    <div>
-      <h3>${esc(b.name)} · ${esc(b.service)} <span class="pill ${esc(b.status)}">${esc(b.status.replace("_", " "))}</span></h3>
-      <p><a href="tel:${esc(tel)}">${esc(b.phone)}</a> · <a href="sms:${esc(tel)}">Text</a>${b.email ? " · " + esc(b.email) : ""}</p>
-      <p>${esc(b.address)}${b.town ? ", " + esc(b.town) : ""}${b.vehicle ? " · " + esc(b.vehicle) : ""}</p>
-      <p>Quoted ${b.quoted == null ? "(needs a quote)" : money(b.quoted)} · Ref ${esc(b.ref)}${b.terms_accepted_at ? " · Agreed to terms" : ""}</p>
-      ${b.notes ? `<p>“${esc(b.notes)}”</p>` : ""}
-    </div>
-    <div class="acts">
-      ${b.status === "new" ? `<button class="btn btn-sm btn-lime" data-set="confirmed">Confirm</button>` : ""}
-      ${["new", "confirmed"].includes(b.status) ? `<button class="btn btn-sm" data-set="done">Mark done</button>` : ""}
-      ${b.status !== "cancelled" ? `<button class="btn btn-sm" data-set="cancelled">Cancel &amp; free time</button>` : `<button class="btn btn-sm" data-set="new">Restore</button>`}
-      <label>Charged ($)<input type="number" min="0" step="1" inputmode="numeric" data-amount value="${b.amount ?? ""}" placeholder="${b.quoted ?? ""}"></label>
-    </div>
-  </article>`;
-}
-function renderAppts() {
-  const t = todayKey();
-  const live = bookings.filter(b => b.status !== "cancelled");
-  const pick = { upcoming: b => b.day >= t && b.status !== "cancelled" && b.status !== "done", today: b => b.day === t && b.status !== "cancelled", past: b => b.day < t || b.status === "done", all: () => true }[apptRange];
-  let rows = bookings.filter(pick);
-  if (apptRange === "past") rows = rows.slice().reverse();
-  const wkEnd = dkey(new Date(Date.now() + 7 * 864e5));
-  $("#apptStats").innerHTML = [
-    ["Today", live.filter(b => b.day === t).length],
-    ["Next 7 days", live.filter(b => b.day >= t && b.day <= wkEnd).length],
-    ["Waiting to confirm", live.filter(b => b.status === "new").length, true],
-    ["Booked value ahead", money(live.filter(b => b.day >= t && b.status !== "done").reduce((s, b) => s + value(b), 0))],
-  ].map(([k, v, hi]) => `<div class="stat ${hi ? "hi" : ""}"><small>${k}</small><b>${v}</b></div>`).join("");
-  $("#apptList").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">Nothing here yet.</div>`;
-}
-document.querySelector("main").addEventListener("click", async e => {
-  const btn = e.target.closest("[data-set]"); if (!btn) return;
-  const ref = btn.closest("[data-ref]").dataset.ref; btn.disabled = true;
-  const { error } = await sb.from("bookings").update({ status: btn.dataset.set }).eq("ref", ref);
-  if (error) { btn.disabled = false; btn.textContent = error.code === "23505" ? "That time is taken now" : "Couldn't save"; return; }
-  await loadAll();
-});
-document.querySelector("main").addEventListener("change", async e => {
-  const inp = e.target.closest("[data-amount]"); if (!inp) return;
-  const ref = inp.closest("[data-ref]").dataset.ref;
-  const amount = inp.value === "" ? null : Math.max(0, Math.round(+inp.value));
-  const { error } = await sb.from("bookings").update({ amount }).eq("ref", ref);
-  if (error) inp.setCustomValidity("Couldn't save"), inp.reportValidity(); else { const b = bookings.find(x => x.ref === ref); if (b) b.amount = amount; renderIncome(); }
-});
-
-/* ---------- income ---------- */
-function renderIncome() {
-  const done = bookings.filter(b => b.status === "done");
-  const now = new Date();
-  const buckets = [];
-  if (incRange === "month") {
-    for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); buckets.push({ key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"), label: d.toLocaleDateString("en-US", { month: "short" }), sum: 0 }); }
-    done.forEach(b => { const k = buckets.find(x => b.day.startsWith(x.key)); if (k) k.sum += value(b); });
-  } else {
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-    for (let i = 11; i >= 0; i--) { const s = new Date(monday); s.setDate(s.getDate() - 7 * i); const e = new Date(s); e.setDate(e.getDate() + 6); buckets.push({ s: dkey(s), e: dkey(e), label: (s.getMonth() + 1) + "/" + s.getDate(), sum: 0 }); }
-    done.forEach(b => { const k = buckets.find(x => b.day >= x.s && b.day <= x.e); if (k) k.sum += value(b); });
-  }
-  const max = Math.max(1, ...buckets.map(b => b.sum));
-  $("#chart").innerHTML = buckets.map(b => `<div style="height:${(b.sum / max * 100).toFixed(1)}%" title="${b.label}: ${money(b.sum)}">${b.sum ? `<span>${money(b.sum)}</span>` : ""}</div>`).join("");
-  $("#chartX").innerHTML = buckets.map(b => `<span>${b.label}</span>`).join("");
-  const ym = dkey(now).slice(0, 7), yr = dkey(now).slice(0, 4);
-  const sum = f => done.filter(f).reduce((s, b) => s + value(b), 0);
-  const thisWeek = incRange === "week" ? buckets[buckets.length - 1].sum : (() => { const m = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)); return sum(b => b.day >= dkey(m) && b.day <= todayKey()); })();
-  const jobs = done.length;
-  $("#incStats").innerHTML = [
-    ["This week", money(thisWeek)], ["This month", money(sum(b => b.day.startsWith(ym))), true],
-    ["This year", money(sum(b => b.day.startsWith(yr)))], ["Average job", money(jobs ? sum(() => true) / jobs : 0)],
-  ].map(([k, v, hi]) => `<div class="stat ${hi ? "hi" : ""}"><small>${k}</small><b>${v}</b></div>`).join("");
-  const by = {};
-  done.forEach(b => { const k = b.service.split(" · ")[0]; by[k] = by[k] || { n: 0, s: 0 }; by[k].n++; by[k].s += value(b); });
-  const rows = Object.entries(by).sort((a, b) => b[1].s - a[1].s);
-  $("#bySvc").innerHTML = rows.length ? rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${money(v.s)}</td></tr>`).join("") : `<tr><td colspan="3" style="color:var(--mute)">No finished jobs yet. Mark an appointment done to count it.</td></tr>`;
-}
-
-/* ---------- availability ---------- */
-function renderAvail() {
-  const order = [1, 2, 3, 4, 5, 6, 0];
-  $("#weekly").innerHTML = `<span></span>${ALL_HOURS.map(h => `<span class="h">${hourLabel(h)}</span>`).join("")}` +
-    order.map(wd => { const hrs = (weekly.find(w => w.weekday === wd) || { hours: [] }).hours;
-      return `<span>${DOW[wd]}</span>${ALL_HOURS.map(h => `<button data-wd="${wd}" data-h="${h}" aria-pressed="${hrs.includes(h)}" aria-label="${DOW[wd]} ${hourLabel(h)}">${hrs.includes(h) ? "Open" : "Off"}</button>`).join("")}`; }).join("");
-  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), days = [];
-  calM = Math.max(0, Math.min(CAL_MONTHS, calM));
-  const first = new Date(today.getFullYear(), today.getMonth() + calM, 1);
-  for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) if (d >= today) days.push(new Date(d));
-  const lead = (days[0].getDay() + 6) % 7;
-  $("#calHead").innerHTML = `<button class="calnav" data-calm="-1" aria-label="Previous month" ${calM > 0 ? "" : "disabled"}>‹</button><b>${first.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b><button class="calnav" data-calm="1" aria-label="Next month" ${calM < CAL_MONTHS ? "" : "disabled"}>›</button>`;
-  $("#cal").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span class="dow">${d}</span>`).join("") + Array(lead).fill("<span></span>").join("") +
-    days.map(d => { const k = dkey(d), off = blocks.some(b => b.day === k && b.hour == null), n = bookings.filter(b => b.day === k && b.status !== "cancelled").length;
-      return `<button data-day="${k}" class="${off ? "off" : ""}" aria-pressed="${k === calDay}"><b>${d.getDate()}</b><small>${off ? "Off" : n ? n + " booked" : "&nbsp;"}</small></button>`; }).join("");
-  if (!calDay) return ($("#dayPanel").innerHTML = "");
-  const wd = fromKey(calDay).getDay(), hrs = (weekly.find(w => w.weekday === wd) || { hours: [] }).hours;
-  const dayOff = blocks.some(b => b.day === calDay && b.hour == null);
-  $("#dayPanel").innerHTML = `<div style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <b>${esc(dayLabel(calDay))}</b>
-      <button class="btn btn-sm ${dayOff ? "btn-lime" : ""}" data-dayoff="${dayOff ? "open" : "block"}">${dayOff ? "Open this day again" : "Block whole day"}</button></div>
-    ${dayOff ? `<p class="note">This day is off. Customers can't book it.</p>` : `<div class="dayhours">${hrs.length ? hrs.map(h => {
-      const bk = bookings.find(b => b.day === calDay && b.hour === h && b.status !== "cancelled"), off = blocks.some(b => b.day === calDay && b.hour === h);
-      return bk ? `<button class="booked" disabled title="${esc(bk.name)}">${hourLabel(h)} · booked</button>` : `<button class="${off ? "off" : ""}" data-blockh="${h}">${hourLabel(h)}${off ? " · blocked" : ""}</button>`;
-    }).join("") : `<span class="note">No start times on ${DOW[wd]}s. Turn some on in weekly hours.</span>`}</div>`}
-    ${bookings.some(b => b.day === calDay && b.status !== "cancelled") && !dayOff ? "" : ""}`;
-}
-$("#avail").addEventListener("click", async e => {
-  const cm = e.target.closest("[data-calm]");
-  if (cm) { calM += +cm.dataset.calm; return renderAvail(); }
-  const w = e.target.closest("[data-wd]"), d = e.target.closest("[data-day]"), off = e.target.closest("[data-dayoff]"), bh = e.target.closest("[data-blockh]");
-  if (w) {
-    const wd = +w.dataset.wd, h = +w.dataset.h, row = weekly.find(x => x.weekday === wd) || { weekday: wd, hours: [] };
-    const hours = row.hours.includes(h) ? row.hours.filter(x => x !== h) : [...row.hours, h].sort((a, b) => a - b);
-    w.disabled = true;
-    const { error } = await sb.from("weekly_hours").upsert({ weekday: wd, hours });
-    if (!error) row.hours = hours, weekly = [...weekly.filter(x => x.weekday !== wd), row];
-    renderAvail();
-  } else if (d) { calDay = d.dataset.day === calDay ? null : d.dataset.day; renderAvail(); }
-  else if (off) {
-    off.disabled = true;
-    if (off.dataset.dayoff === "block") await sb.from("blocks").insert({ day: calDay, hour: null });
-    else await sb.from("blocks").delete().eq("day", calDay).is("hour", null);
-    await loadAll();
-  } else if (bh) {
-    const h = +bh.dataset.blockh, has = blocks.find(b => b.day === calDay && b.hour === h); bh.disabled = true;
-    if (has) await sb.from("blocks").delete().eq("id", has.id); else await sb.from("blocks").insert({ day: calDay, hour: h });
-    await loadAll();
-  }
-});
-
-start();
-</script>
+<script src="/js/vehicle-picker.js"></script>
+<script src="/js/select.js"></script>
+<script src="/staff/demo.js"></script>
+<script src="/staff/core.js"></script>
+<script src="/staff/appts.js"></script>
+<script src="/staff/customers.js"></script>
+<script src="/staff/maps.js"></script>
+<script src="/staff/inventory.js"></script>
+<script src="/staff/analytics.js"></script>
+<script src="/staff/prices.js"></script>
+<script src="/staff/avail.js"></script>
+<script>start();</script>
 </body>
 </html>

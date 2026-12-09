@@ -10,3 +10,7 @@
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
+
+# Keep repeat bookings (every week / every 2 weeks ...) on the calendar about 6 months ahead
+[functions."series-topup"]
+  schedule = "@daily"

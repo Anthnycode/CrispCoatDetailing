@@ -129,6 +129,7 @@ header.site { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top, 
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .hero-strip { display: flex; flex-wrap: wrap; gap: 10px 0; margin-top: 56px; padding-top: 18px; border-top: 1px solid rgba(238,242,239,.18); font-weight: 600; font-size: 15px; color: #cdd5d0; }
 .hero-strip span + span::before { content: "/"; color: var(--lime); margin: 0 14px; }
+.hero-strip b { font-weight: inherit; }
 @media (max-width: 700px) {
   .hero { min-height: 0; }
   .hero > img { object-position: 40% 50%; }
@@ -354,7 +355,11 @@ textarea { min-height: 92px; resize: vertical; }
 .day[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); }
 .day[aria-pressed="true"] small { color: var(--lime-ink); }
 .day:disabled { opacity: .25; cursor: not-allowed; }
-.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.slot-group { display: grid; gap: 8px; }
+.slot-group + .slot-group { margin-top: 14px; }
+.slot-group > span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.slots-none { margin: 0; color: var(--mute); }
 .slot { font: 700 16px var(--body); background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 12px 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .slot[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
 .slot:disabled { opacity: .3; text-decoration: line-through; cursor: not-allowed; }
@@ -498,6 +503,24 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
 .agree input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--lime); padding: 0; }
 .agree a { color: var(--lime); }
 .agree.need { border-color: var(--warn); }
+/* Vehicle picker (js/vehicle-picker.js) */
+.vp { display: grid; gap: 12px; }
+.vp-grid { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) { .vp-grid { grid-template-columns: 1fr 1fr; } .vp-grid .field:first-child { grid-column: 1 / -1; } }
+.vp select:disabled { opacity: .45; }
+.cs-btn { padding: 13px 14px !important; font-size: 16px !important; }
+.vp-specs { margin: 0; color: var(--mute); font-size: 15px; }
+.vp-err { margin: 0; color: var(--warn); font-size: 14px; }
+.vp-link { justify-self: start; background: none; border: 0; padding: 0; color: var(--mute); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.vp-link:hover { color: var(--text); }
+.vp-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; padding: 12px 14px; border: 1px solid var(--line); background: var(--bg); font-size: 15px; color: var(--mute); }
+.vp-hint b { color: var(--text); }
+.vp-hint button { background: none; border: 1px solid var(--lime); color: var(--lime); font: 700 14px var(--body); padding: 8px 12px; cursor: pointer; }
+.repeat { display: grid; gap: 10px; padding-top: 4px; }
+.repeat .seg { gap: 4px 18px; }
+.repeat p { margin: 0; color: var(--mute); font-size: 15px; }
+.fine { color: var(--mute); font-size: 13px; line-height: 1.45; }
+.repeat p.fine { font-size: 13px; padding-left: 10px; border-left: 2px solid var(--lime); }
 #send[aria-disabled="true"] { opacity: .45; }
 .fine-links { display: flex; gap: 8px; flex-wrap: wrap; }
 .staff-link:hover { color: var(--lime); border-color: var(--lime); }
@@ -543,16 +566,16 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
             <a class="btn btn-lime" href="#book">Book your detail</a>
             <a class="btn btn-line" href="#packages">See prices</a>
           </div>
-          <div class="hero-strip"><span>Details starting at $60</span><span>Open 7 days, 6am–5pm</span><span>Text or call (840) 278-3041</span></div>
+          <div class="hero-strip"><span>Details starting at <b data-from="all">$60</b></span><span>Open 7 days, 6am–5pm</span><span>Text or call (840) 278-3041</span></div>
         </div>
       </div>
       <div class="scroll-cue" aria-hidden="true"><span>Scroll</span><i></i></div>
       <aside class="intro-book" aria-label="Book a detail">
         <p class="ib-kick">Book your detail</p>
         <p class="ib-title">Pick a package, we come to you.</p>
-        <a class="ib-row" href="#packages"><span>Mini</span><b>from $60</b></a>
-        <a class="ib-row" href="#packages"><span>Plus</span><b>from $70</b></a>
-        <a class="ib-row" href="#packages"><span>Premium</span><b>from $100</b></a>
+        <a class="ib-row" href="#packages"><span>Mini</span><b>from <span data-from="mini">$60</span></b></a>
+        <a class="ib-row" href="#packages"><span>Plus</span><b>from <span data-from="plus">$70</span></b></a>
+        <a class="ib-row" href="#packages"><span>Premium</span><b>from <span data-from="premium">$100</span></b></a>
         <a class="btn btn-lime ib-go" href="#book">Choose a time</a>
       </aside>
       <a class="intro-skip" href="#packages">Skip intro</a>
@@ -798,12 +821,13 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
   <div class="wrap">
     <span class="soon">Terms of Service</span>
     <h1 id="terms-h">Booking terms</h1>
-    <p class="upd">Last updated November 23, 2026. These apply to every booking with Crisp Coat Detailing, online, by text or by phone.</p>
+    <p class="upd">Last updated December 9, 2026. These apply to every booking with Crisp Coat Detailing, online, by text or by phone.</p>
     <div class="terms-body">
       <div class="terms-key"><p>The short version: prices on this site are starting prices. Christopher confirms the final price at the walkaround when he arrives, before any work starts. By booking, you agree to pay the price you approve on site.</p></div>
       <div><h2>1. Prices can change on arrival</h2>
         <p>Online prices are estimates based on your vehicle size and what you tell us when you book. <strong>All prices are subject to change upon arrival</strong> once we see the vehicle. The price can go up for things like:</p>
-        <ul><li>Heavy pet hair, sand, mud or stains</li><li>Mold, smoke, bodily fluids or other biohazards</li><li>A larger vehicle than the size picked</li><li>Paint that needs more correction than expected</li><li>Extra services you ask for on site</li></ul></div>
+        <ul><li>Heavy pet hair, sand, mud or stains</li><li>Mold, smoke, bodily fluids or other biohazards</li><li>A larger vehicle than the size picked</li><li>Paint that needs more correction than expected</li><li>Extra services you ask for on site</li></ul>
+        <p><strong>Repeat visits and more than one car.</strong> Prices for repeat (weekly, every other week or monthly) details may vary from visit to visit. They can go down for regular customers and when you book more than one car. Christopher confirms the price at each visit. Any lower price is up to Crisp Coat and is confirmed when we arrive.</p></div>
       <div><h2>2. You approve the price before we start</h2>
         <p>We tell you the final price at the walkaround. If you approve it, you agree to pay that amount when the job is done. If you don't approve it, no work is done.</p></div>
       <div><h2>3. Payment</h2>
@@ -843,6 +867,8 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
   </div>
 </footer>
 
+<script src="/js/vehicle-picker.js"></script>
+<script src="/js/select.js"></script>
 <script>
 /* ---------- Data: crispcoatdetailing.com/packages and the November Instagram flyer ---------- */
 const PHONE = "(840) 278-3041";
@@ -876,19 +902,20 @@ const SERVICES = [
   { id: "moto", name: "Motorcycle / powersports", hint: "Quoted after a look" }
 ];
 const TOWNS = ["Beaumont", "Calimesa", "Yucaipa", "Redlands", "Banning", "Cherry Valley", "Loma Linda", "Highland", "Grand Terrace", "Moreno Valley", "Somewhere else"];
-const SLOTS = [6, 8, 10, 12, 14];
+const SLOTS = Array.from({ length: 23 }, (_, i) => 6 + i / 2); // 6:00 am to 5:00 pm, every 30 minutes (6.5 = 6:30)
+const REPEAT_NOTE = "Prices for repeat details may vary from visit to visit. They can go down for regular customers and when you book more than one car. Christopher confirms the price at each visit.";
 const HORIZON = 183; // customers can book about 6 months ahead
 
 const state = { size: "sedan", scope: "full", pkg: "plus", service: "detail", date: null, hour: null, step: 0,
-  name: "", phone: "", email: "", address: "", town: "Beaumont", vehicle: "", notes: "", ref: null, saved: false, agree: false };
+  name: "", phone: "", email: "", address: "", town: "Beaumont", vehicle: "", vinfo: null, notes: "", ref: null, saved: false, agree: false, repeat: 0, repeatInfo: null };
 try { const s = JSON.parse(localStorage.getItem("cc-draft") || "null"); if (s) Object.assign(state, s); } catch (e) {}
-const saveDraft = () => { try { const { name, phone, email, address, town, vehicle } = state; localStorage.setItem("cc-draft", JSON.stringify({ name, phone, email, address, town, vehicle })); } catch (e) {} };
+const saveDraft = () => { try { const { name, phone, email, address, town, vehicle, vinfo } = state; localStorage.setItem("cc-draft", JSON.stringify({ name, phone, email, address, town, vehicle, vinfo })); } catch (e) {} };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 });
-const priceOf = (size, pkg, scope) => { const [e, i] = PRICES[size][pkg]; return scope === "ext" ? e : scope === "int" ? i : e + i; };
-const hourLabel = h => (h % 12 || 12) + ":00 " + (h < 12 ? "am" : "pm");
+const priceOf = (size, pkg, scope) => { const [e, i, f] = PRICES[size][pkg]; return scope === "ext" ? e : scope === "int" ? i : (f != null ? f : e + i); };
+const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); return (H % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (H < 12 ? "am" : "pm"); };
 const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
 const dateLabel = k => fromKey(k).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -1250,7 +1277,7 @@ function renderTicket() {
     <dl>
       <dt>Service</dt><dd>${esc(serviceLabel())}</dd>
       <dt>Vehicle</dt><dd>${esc(SIZES.find(s => s.id === state.size).name)}${state.vehicle ? " · " + esc(state.vehicle) : ""}</dd>
-      <dt>When</dt><dd>${state.date ? esc(dateLabel(state.date)) + (state.hour != null ? ", " + hourLabel(state.hour) : "") : "Not picked yet"}</dd>
+      <dt>When</dt><dd>${state.date ? esc(dateLabel(state.date)) + (state.hour != null ? ", " + hourLabel(state.hour) : "") : "Not picked yet"}${state.repeat && state.date ? "<br>" + esc(repeatLabel()) : ""}</dd>
       <dt>Where</dt><dd>${state.address ? esc(state.address) + ", " : ""}${esc(state.town)}</dd>
     </dl>`;
 }
@@ -1270,7 +1297,22 @@ function paneService() {
   <div class="field"><span class="flabel">Scope</span><div class="seg" role="group" style="align-self:start">${SCOPES.map(s => `<button type="button" data-bscope="${s.id}" aria-pressed="${s.id === state.scope}">${s.name}</button>`).join("")}</div></div>` : ""}
   <div class="pane-foot"><span></span><button type="button" class="btn btn-ink" data-next>Pick a time <span class="arr">→</span></button></div>`;
 }
-function isPast(k, h) { const d = fromKey(k); d.setHours(h - 1); return d < new Date(); }
+const REPEATS = [[0, "One time"], [1, "Every week"], [2, "Every 2 weeks"], [4, "Every 4 weeks"]];
+function repeatLabel() {
+  if (!state.repeat || !state.date) return "";
+  const wd = fromKey(state.date).toLocaleDateString("en-US", { weekday: "long" });
+  return (state.repeat === 1 ? "Every " + wd : state.repeat === 2 ? "Every other " + wd : "Every 4th " + wd) + (state.hour != null ? " at " + hourLabel(state.hour) : "");
+}
+function pkgOf() { return state.service === "detail" ? state.pkg : state.service === "ceramic" ? "ceramic" : "other"; }
+// Open start times for a day, split into morning and afternoon. Times that aren't open are left out.
+function slotGroups(k) {
+  const open = SLOTS.filter(h => !isPast(k, h) && !taken.has(k + "T" + h));
+  if (!open.length) return `<p class="slots-none">No open times left on this day. Pick another day.</p>`;
+  const btn = h => `<button type="button" class="slot" data-hour="${h}" aria-pressed="${h === state.hour}">${hourLabel(h)}</button>`;
+  return [["Morning", open.filter(h => h < 12)], ["Afternoon", open.filter(h => h >= 12)]].filter(([, l]) => l.length)
+    .map(([t, l]) => `<div class="slot-group"><span>${t}</span><div class="slots">${l.map(btn).join("")}</div></div>`).join("");
+}
+function isPast(k, h) { const d = fromKey(k); d.setHours(0, Math.round((h - 1) * 60)); return d < new Date(); }
 function calMonths() { const n = new Date(), last = new Date(n.getFullYear(), n.getMonth(), n.getDate() + HORIZON); return (last.getFullYear() - n.getFullYear()) * 12 + last.getMonth() - n.getMonth(); }
 function paneTime() {
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), lastDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + HORIZON);
@@ -1285,9 +1327,11 @@ function paneTime() {
   return `<h3>When should we come?</h3>
   <div class="calhead"><button type="button" class="calnav" data-calm="-1" aria-label="Previous month" ${state.calM > 0 ? "" : "disabled"}>‹</button><b>${first.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b><button type="button" class="calnav" data-calm="1" aria-label="Next month" ${state.calM < calMonths() ? "" : "disabled"}>›</button></div>
   <div class="days">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<span class="dow">${d}</span>`).join("")}${cells}</div>
-  ${state.date ? `<div class="field"><span class="flabel">Start time · ${esc(dateLabel(state.date))}</span><div class="slots">${SLOTS.map(h => {
-      const off = isPast(state.date, h) || taken.has(state.date + "T" + h);
-      return `<button type="button" class="slot" data-hour="${h}" aria-pressed="${h === state.hour}" ${off ? "disabled" : ""}>${hourLabel(h)}</button>`; }).join("")}</div></div>` : `<p style="color:var(--dim)">Pick a day to see open start times. We're out 7 days a week.</p>`}
+  ${state.date ? `<div class="field"><span class="flabel">Start time · ${esc(dateLabel(state.date))}</span>${slotGroups(state.date)}</div>
+    ${state.hour != null ? `<div class="field repeat"><span class="flabel">Make it a regular?</span>
+      <div class="seg" role="group" aria-label="Repeat">${REPEATS.map(([w, t]) => `<button type="button" data-repeat="${w}" aria-pressed="${w === state.repeat}">${t}</button>`).join("")}</div>
+      <p>${state.repeat ? `${esc(repeatLabel())}. We'll hold the same start time for you and text before each visit. Text us anytime to skip one or stop.` : "Weekly or every-other-week visits keep it clean without thinking about it."}</p>
+      ${state.repeat ? `<p class="fine">${REPEAT_NOTE}</p>` : ""}</div>` : ""}` : `<p style="color:var(--dim)">Pick a day to see open start times. We're out 7 days a week.</p>`}
   <div class="pane-foot"><button type="button" class="btn btn-line" data-back>Back</button><button type="button" class="btn btn-ink" data-next ${stepOk(1) ? "" : "disabled"}>Your details <span class="arr">→</span></button></div>`;
 }
 function paneDetails() {
@@ -1299,7 +1343,7 @@ function paneDetails() {
     ${f("address", "Street address", "text", true, 'autocomplete="street-address"')}
     <div class="field"><label for="f-town">City</label><select id="f-town" name="town">${TOWNS.map(t => `<option ${t === state.town ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     ${f("email", "Email (optional)", "email", false, 'autocomplete="email"')}
-    ${f("vehicle", "Year, make & model", "text", true, 'placeholder="2021 Toyota Tacoma"')}
+    <div class="field full"><span class="flabel">Your vehicle</span><div id="vp"></div><div id="vp-hint"></div></div>
     <div class="field full"><label for="f-notes">Anything we should know?</label><textarea id="f-notes" name="notes" placeholder="Pet hair, stains, gate code, where to park">${esc(state.notes)}</textarea></div>
   </div>
   <p class="err" id="err"></p>
@@ -1309,7 +1353,7 @@ function summaryText() {
   const t = total();
   return ["Crisp Coat booking request" + (state.ref ? " " + state.ref : ""), "Service: " + serviceLabel(),
     "Vehicle: " + SIZES.find(s => s.id === state.size).name + (state.vehicle ? " (" + state.vehicle + ")" : ""),
-    "When: " + dateLabel(state.date) + ", " + hourLabel(state.hour), "Where: " + state.address + ", " + state.town,
+    "When: " + dateLabel(state.date) + ", " + hourLabel(state.hour) + (state.repeat ? " (" + repeatLabel() + ")" : ""), "Where: " + state.address + ", " + state.town,
     "Price: " + (t == null ? "quote" : money(t)), "Name: " + state.name + " · " + state.phone + (state.email ? " · " + state.email : ""),
     state.notes ? "Notes: " + state.notes : ""].filter(Boolean).join("\n");
 }
@@ -1317,10 +1361,10 @@ function paneReview() {
   return `<h3>Look right?</h3>
   <dl class="kv">
     <dt>Service</dt><dd>${esc(serviceLabel())}</dd>
-    <dt>When</dt><dd>${esc(dateLabel(state.date))}, ${hourLabel(state.hour)}</dd>
+    <dt>When</dt><dd>${esc(dateLabel(state.date))}, ${hourLabel(state.hour)}${state.repeat ? "<br>" + esc(repeatLabel()) + `<br><small class="fine">${REPEAT_NOTE}</small>` : ""}</dd>
     <dt>Where</dt><dd>${esc(state.address)}, ${esc(state.town)}</dd>
     <dt>Contact</dt><dd>${esc(state.name)} · ${esc(state.phone)}${state.email ? " · " + esc(state.email) : ""}</dd>
-    ${state.vehicle ? `<dt>Vehicle</dt><dd>${esc(state.vehicle)}</dd>` : ""}
+    ${state.vehicle ? `<dt>Vehicle</dt><dd>${esc(state.vehicle)}${state.vinfo && VehiclePicker.specLine(state.vinfo.specs) ? `<br><small style="color:var(--mute)">${esc(VehiclePicker.specLine(state.vinfo.specs))}</small>` : ""}</dd>` : ""}
     ${state.notes ? `<dt>Notes</dt><dd>${esc(state.notes)}</dd>` : ""}
   </dl>
   <label class="agree" id="agree-box" for="f-agree"><input type="checkbox" id="f-agree" name="agree" ${state.agree ? "checked" : ""}><span>I've read and agree to the <a href="#terms">Terms of Service</a>. I understand the final price is confirmed when Christopher arrives, and I agree to pay the price I approve.</span></label>
@@ -1333,7 +1377,7 @@ function paneDone() {
     <p class="ref">${s ? "REQUEST " + esc(state.ref) + " RECEIVED" : "ONE MORE STEP"}</p>
     <h3>${s ? "You're on the schedule." : "Send this to lock in your time."}</h3>
     <p style="color:var(--mute)">${s
-      ? `Your ${esc(hourLabel(state.hour))} start on ${esc(dateLabel(state.date))} is held. Christopher will text <span class="num">${esc(state.phone)}</span> to confirm.`
+      ? `Your ${esc(hourLabel(state.hour))} start on ${esc(dateLabel(state.date))} is held. Christopher will text <span class="num">${esc(state.phone)}</span> to confirm.${state.repeatInfo ? ` ${esc(repeatLabel())}: we also held your next ${state.repeatInfo.booked} visit${state.repeatInfo.booked === 1 ? "" : "s"}${state.repeatInfo.skipped.length ? ` (${state.repeatInfo.skipped.length} date${state.repeatInfo.skipped.length === 1 ? " was" : "s were"} already taken, we'll sort ${state.repeatInfo.skipped.length === 1 ? "it" : "those"} out by text)` : ""}.` : ""}`
       : `We couldn't save your request just now. Text it to <span class="num">${PHONE}</span> and we'll get you scheduled.`}</p>
     <div class="row">
       <button type="button" class="btn btn-line" id="again">Book another vehicle</button>
@@ -1343,6 +1387,23 @@ function paneDone() {
 function renderBooking() {
   renderStepper(); renderTicket();
   $("#pane").innerHTML = state.ref ? paneDone() : [paneService, paneTime, paneDetails, paneReview][state.step]();
+  if ($("#vp") && window.VehiclePicker) {
+    VehiclePicker.mount($("#vp"), { value: state.vinfo || (state.vehicle ? { label: state.vehicle } : null), onChange: v => {
+      state.vinfo = v.make || v.label ? v : null;
+      state.vehicle = (v.label || "").slice(0, 80);
+      saveDraft(); renderTicket(); sizeHint();
+    } });
+    sizeHint();
+  }
+}
+// The picked vehicle says it's a different size than the one priced: offer a one-tap switch
+function sizeHint() {
+  const box = $("#vp-hint"); if (!box) return;
+  const want = state.vinfo && state.vinfo.size;
+  if (!want || want === state.size || !["detail", "ceramic"].includes(state.service)) return (box.innerHTML = "");
+  const name = SIZES.find(s => s.id === want).name, was = total(), keep = state.size;
+  state.size = want; const now = total(); state.size = keep;
+  box.innerHTML = `<p class="vp-hint"><span>${state.vinfo.model ? esc(state.vinfo.model) + "s are" : "That's"} priced as <b>${esc(name)}</b>.${now != null && was != null ? ` Price would be ${money(now)}.` : ""}</span><button type="button" data-fixsize="${want}">Switch to ${esc(name)}</button></p>`;
 }
 $("#book").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.disabled || b.closest("#inbox")) return;
@@ -1354,14 +1415,16 @@ $("#book").addEventListener("click", async e => {
   else if (d.calm) state.calM = (state.calM || 0) + +d.calm;
   else if (d.date) { state.date = d.date; if (state.hour != null && (isPast(d.date, state.hour) || taken.has(d.date + "T" + state.hour))) state.hour = null; }
   else if (d.hour) state.hour = +d.hour;
+  else if (d.repeat != null) state.repeat = +d.repeat;
+  else if (d.fixsize) state.size = d.fixsize;
   else if (d.step != null) state.step = +d.step;
   else if ("back" in d) state.step = Math.max(0, state.step - 1);
   else if ("next" in d) { if (state.step === 2 && !stepOk(2)) return flagInvalid(); if (stepOk(state.step)) state.step++; }
   else if (b.id === "send") return send(b);
   else if (b.id === "copy") return copy(b);
-  else if (b.id === "again") Object.assign(state, { date: null, hour: null, step: 0, ref: null, saved: false, notes: "", vehicle: "", agree: false });
+  else if (b.id === "again") Object.assign(state, { date: null, hour: null, step: 0, ref: null, saved: false, notes: "", vehicle: "", vinfo: null, agree: false, repeat: 0, repeatInfo: null });
   else return;
-  if ("bsize" in d || "bscope" in d) renderPackages();
+  if ("bsize" in d || "bscope" in d || d.fixsize) renderPackages();
   renderBooking();
   if ("next" in d || "back" in d || d.step != null) $("#book").scrollIntoView({ block: "start", behavior: "smooth" });
 });
@@ -1396,13 +1459,15 @@ async function send(b) {
   try {
     const r = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       date: state.date, hour: state.hour, service: serviceLabel(), size: state.size, price: total(), name: state.name, phone: state.phone,
-      email: state.email, address: state.address, town: state.town, vehicle: state.vehicle, notes: state.notes, agreed: !!state.agree, terms_version: "2026-11-23", website: state.website || "" }) });
+      email: state.email, address: state.address, town: state.town, vehicle: state.vehicle, notes: state.notes, agreed: !!state.agree, terms_version: "2026-12-09", website: state.website || "",
+      pkg: pkgOf(), scope: state.service === "detail" ? state.scope : "full", repeat_weeks: state.repeat || null,
+      vehicle_info: state.vinfo && state.vinfo.make ? { year: state.vinfo.year, make: state.vinfo.make, model: state.vinfo.model, trim: state.vinfo.trim, size: state.vinfo.size, specs: state.vinfo.specs } : null }) });
     const res = await r.json().catch(() => ({}));
     if (r.status === 409) {
       taken.add(slot); state.hour = null; state.step = 1; renderBooking(); loadSlots();
       $("#pane").insertAdjacentHTML("afterbegin", '<p class="err">Someone just took that time. Pick another one.</p>'); return;
     }
-    if (r.ok && res.ref) { saved = true; state.ref = res.ref; state.saved = true; renderBooking(); $("#book").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (r.ok && res.ref) { saved = true; state.ref = res.ref; state.saved = true; state.repeatInfo = state.repeat ? { booked: res.repeats_booked || 0, skipped: res.repeats_skipped || [] } : null; renderBooking(); $("#book").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     if (r.status === 400 && res.error) throw new Error(res.error);
   } catch (e) { saved = false; }
   b.disabled = false; b.textContent = "Send booking request";
@@ -1599,6 +1664,18 @@ function route() {
 $("#terms-h").tabIndex = -1;
 addEventListener("hashchange", route); route();
 renderPackages(); renderBooking();
+// Prices set on the staff page (falls back to the ones above)
+const fromPrice = pkg => Math.min(...SIZES.flatMap(z => (pkg === "all" ? PKGS.map(p => p.id) : [pkg]).flatMap(k => PRICES[z.id][k])));
+async function loadPrices() {
+  try {
+    const { prices } = await (await fetch("/api/prices")).json();
+    if (!prices) return;
+    SIZES.forEach(({ id: z }) => PKGS.forEach(({ id: k }) => { const v = prices[z] && prices[z][k]; if (Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every(n => +n >= 0)) PRICES[z][k] = v.map(Number); }));
+    document.querySelectorAll("[data-from]").forEach(el => (el.textContent = money(fromPrice(el.dataset.from))));
+    renderPackages(); if (!state.ref) renderBooking();
+  } catch (e) {}
+}
+loadPrices();
 async function loadSlots() {
   try {
     const { days } = await (await fetch("/api/slots", { cache: "no-store" })).json();

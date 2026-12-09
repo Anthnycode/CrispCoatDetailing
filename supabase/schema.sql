@@ -13,7 +13,7 @@ create table if not exists bookings (
   created_at timestamptz not null default now(),
   status     text not null default 'new' check (status in ('new','confirmed','done','cancelled','no_show')),
   day        date not null,
-  hour       int  not null check (hour between 0 and 23),
+  hour       numeric not null check (hour between 0 and 23.5 and hour * 2 = floor(hour * 2)),  -- 6.5 = 6:30
   service    text not null,
   size       text,
   quoted     numeric,          -- price shown on the site (null = needs a quote)
@@ -35,7 +35,7 @@ create unique index if not exists bookings_one_per_slot on bookings(day, hour) w
 -- Weekly hours: which start times are offered on each weekday (0 = Sunday)
 create table if not exists weekly_hours (
   weekday int primary key check (weekday between 0 and 6),
-  hours   int[] not null default '{6,8,10,12,14}'
+  hours   numeric[] not null default '{6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17}'
 );
 insert into weekly_hours(weekday) select g from generate_series(0,6) g on conflict do nothing;
 
@@ -43,7 +43,7 @@ insert into weekly_hours(weekday) select g from generate_series(0,6) g on confli
 create table if not exists blocks (
   id     bigserial primary key,
   day    date not null,
-  hour   int,
+  hour   numeric,
   reason text
 );
 
