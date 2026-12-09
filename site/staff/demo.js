@@ -34,15 +34,17 @@
     T.customers.push(c);
     T.vehicles.push({ id: uuid(), created_at: c.created_at, customer_id: c.id, year: v[0], make: v[1], model: v[2], trim: null, size: v[3], specs: v[4], color: v[5], plate: null, vin: null, notes: null });
   });
-  const P = (name, category, unit, size, cost, onHand, low, side, pkgs, s, m, l) => T.products.push({ id: uuid(), created_at: now(), name, category, unit, container_size: size, container_cost: cost, on_hand: onHand, reorder_at: low, side, pkgs, per_sedan: s, per_mid: m, per_suv: l, active: true, notes: null });
-  P("Tire shine", "Exterior", "oz", 128, 32, 400, 24, "ext", ["mini", "plus", "premium"], 1, 1.5, 2);
-  P("Foam soap", "Exterior", "oz", 128, 38, 420, 32, "ext", ["mini", "plus", "premium", "ceramic"], 2, 2.5, 3);
-  P("Iron remover", "Exterior", "oz", 128, 55, 300, 32, "ext", ["plus", "premium", "ceramic"], 3, 4, 5);
-  P("Clay lube", "Exterior", "oz", 64, 22, 160, 16, "ext", ["plus", "premium", "ceramic"], 2, 2.5, 3);
-  P("Spray sealant", "Exterior", "oz", 32, 30, 120, 8, "ext", ["plus", "premium"], 1, 1.5, 2);
-  P("Interior cleaner", "Interior", "oz", 128, 28, 380, 32, "int", ["mini", "plus", "premium"], 2, 2.5, 3);
-  P("Leather conditioner", "Interior", "oz", 16, 24, 40, 4, "int", ["premium"], 1, 1, 1.5);
-  P("Microfiber towels", "Supplies", "each", 24, 36, 60, 12, "any", ["mini", "plus", "premium", "ceramic"], 0.25, 0.25, 0.35);
+  // amounts: package -> [sedan, mid, suv]
+  const P = (name, category, unit, size, cost, onHand, low, side, am) => T.products.push({ id: uuid(), created_at: now(), name, category, unit, container_size: size, container_cost: cost, on_hand: onHand, reorder_at: low, side,
+    amounts: Object.fromEntries(Object.entries(am).map(([k, [s, m, l]]) => [k, { sedan: s, mid: m, suv: l }])), active: true, notes: null });
+  P("Tire shine", "Exterior", "oz", 128, 32, 400, 24, "ext", { mini: [1, 1.5, 2], plus: [1, 1.5, 2], premium: [1.5, 2, 2.5] });
+  P("Foam soap", "Exterior", "oz", 128, 38, 420, 32, "ext", { mini: [2, 2.5, 3], plus: [2, 2.5, 3], premium: [3, 3.5, 4], ceramic: [3, 3.5, 4] });
+  P("Iron remover", "Exterior", "oz", 128, 55, 300, 32, "ext", { plus: [3, 4, 5], premium: [3, 4, 5], ceramic: [4, 5, 6] });
+  P("Clay lube", "Exterior", "oz", 64, 22, 160, 16, "ext", { plus: [2, 2.5, 3], premium: [2, 2.5, 3], ceramic: [3, 3.5, 4] });
+  P("Spray sealant", "Exterior", "oz", 32, 30, 120, 8, "ext", { plus: [1, 1.5, 2], premium: [1.5, 2, 2.5] });
+  P("Interior cleaner", "Interior", "oz", 128, 28, 380, 32, "int", { mini: [1.5, 2, 2.5], plus: [2, 2.5, 3], premium: [3, 3.5, 4] });
+  P("Leather conditioner", "Interior", "oz", 16, 24, 40, 4, "int", { premium: [1, 1, 1.5] });
+  P("Microfiber towels", "Supplies", "each", 24, 36, 60, 12, "any", { mini: [0.2, 0.2, 0.25], plus: [0.25, 0.25, 0.35], premium: [0.35, 0.4, 0.5], ceramic: [0.5, 0.5, 0.6] });
 
   const SV = [["Plus · Full detail", "plus", "full"], ["Mini · Full detail", "mini", "full"], ["Premium · Full detail", "premium", "full"], ["Plus · Exterior only", "plus", "ext"], ["Mini · Interior only", "mini", "int"]];
   const PR = { sedan: { mini: [60, 60], plus: [110, 70], premium: [160, 100] }, mid: { mini: [80, 80], plus: [130, 90], premium: [180, 120] }, suv: { mini: [90, 90], plus: [150, 100], premium: [200, 140] } };
@@ -63,7 +65,7 @@
   // one mileage log per work day
   [...new Set(T.bookings.map(b => b.day))].forEach(d => { const mi = 20 + (+d.slice(-2) % 17); T.mileage_log.push({ id: seq++, created_at: now(), day: d, miles: mi, mpg: 18, fuel_price: 4.75, fuel_cost: +(mi / 18 * 4.75).toFixed(2), legs: {}, source: "route", notes: "Route" }); });
   // today and coming up
-  addBooking(2, day(0), 8, SV[0], "confirmed"); addBooking(1, day(0), 10, ["Premium · Exterior only", "premium", "ext"], "new"); addBooking(7, day(0), 14, SV[1], "confirmed");
+  addBooking(2, day(0), 8, SV[0], "confirmed"); addBooking(4, day(0), 10, SV[1], "confirmed"); addBooking(1, day(0), 14, ["Premium · Exterior only", "premium", "ext"], "new");
   addBooking(3, day(1), 10, SV[0], "new"); addBooking(6, day(2), 8, ["Ceramic / correction", "ceramic", "full"], "new", { quoted: 595 });
   addBooking(4, day(4), 12, SV[2], "confirmed");
   // a customer on an every-other-week repeat
@@ -75,8 +77,8 @@
   function setStatus(b, status) {
     const was = b.status; b.status = status;
     if (status === "done" && was !== "done") {
-      T.products.filter(p => p.active && p.pkgs.includes(b.pkg) && (p.side === "any" || (p.side === "ext" && b.scope !== "int") || (p.side === "int" && b.scope !== "ext"))).forEach(p => {
-        const amt = +({ sedan: p.per_sedan, mid: p.per_mid, suv: p.per_suv })[b.size || "sedan"] || 0;
+      T.products.filter(p => p.active && (p.side === "any" || (p.side === "ext" && b.scope !== "int") || (p.side === "int" && b.scope !== "ext"))).forEach(p => {
+        const amt = +((p.amounts[b.pkg] || {})[b.size || "sedan"]) || 0;
         if (amt > 0) { T.job_usage.push({ id: seq++, booking_ref: b.ref, product_id: p.id, name: p.name, unit: p.unit, amount: amt, unit_cost: p.container_size ? p.container_cost / p.container_size : 0, created_at: now() }); p.on_hand -= amt; }
       });
     } else if (was === "done" && status !== "done") {
@@ -198,21 +200,48 @@
     if (body.op === "geocode") { const t = Object.keys(towns).find(k => body.q.includes(k)) || "Beaumont"; return { lat: towns[t][0] + (Math.random() - .5) * .02, lng: towns[t][1] + (Math.random() - .5) * .02, label: body.q }; }
     const pts = body.points, coords = pts.map(([la, ln]) => `${ln},${la}`).join(";"), M = 1609.344, common = "overview=full&geometries=geojson&steps=false";
     try {
-      let d, order, legs, line, dist, dur;
+      let order = pts.map((_, i) => i);
       if (body.optimize && pts.length > 2) {
-        d = await (await fetch(`https://router.project-osrm.org/trip/v1/driving/${coords}?source=first&roundtrip=${body.roundtrip !== false}${body.roundtrip === false ? "&destination=any" : ""}&${common}`)).json();
-        const t = d.trips[0]; order = d.waypoints.map((w, i) => ({ i, at: w.waypoint_index })).sort((a, b) => a.at - b.at).map(x => x.i); legs = t.legs; line = t.geometry.coordinates; dist = t.distance; dur = t.duration;
-      } else {
-        d = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${body.roundtrip !== false ? coords + ";" + coords.split(";")[0] : coords}?${common}`)).json();
-        const r = d.routes[0]; order = pts.map((_, i) => i); legs = r.legs; line = r.geometry.coordinates; dist = r.distance; dur = r.duration;
+        const t = await (await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=distance`)).json();
+        order = solveOrder(t.distances.map(r => r.map(x => (x == null ? 1e12 : x))), body.roundtrip !== false);
       }
+      const c = coords.split(";"), seqs = order.map(i => c[i]).concat(body.roundtrip !== false ? [c[0]] : []).join(";");
+      const r = (await (await fetch(`https://router.project-osrm.org/route/v1/driving/${seqs}?${common}`)).json()).routes[0];
+      const legs = r.legs, line = r.geometry.coordinates, dist = r.distance, dur = r.duration;
       return { order, legs: legs.map(l => +(l.distance / M).toFixed(2)), miles: +(dist / M).toFixed(1), minutes: Math.round(dur / 60), line: line.map(([ln, la]) => [la, ln]) };
     } catch (e) {
       // offline fallback: straight lines, road miles estimated at 1.3x
       const mi = (a, b) => { const R = 3958.8, r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLn = r(b[1] - a[1]); return 1.3 * 2 * R * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLn / 2) ** 2)); };
-      const seqp = body.roundtrip !== false ? [...pts, pts[0]] : pts, legs = seqp.slice(1).map((p, i) => +mi(seqp[i], p).toFixed(2)), total = legs.reduce((s, x) => s + x, 0);
-      return { order: pts.map((_, i) => i), legs, miles: +total.toFixed(1), minutes: Math.round(total * 2), line: seqp };
+      const order = body.optimize && pts.length > 2 ? solveOrder(pts.map(a => pts.map(b => mi(a, b))), body.roundtrip !== false) : pts.map((_, i) => i);
+      const ordered = order.map(i => pts[i]), seqp = body.roundtrip !== false ? [...ordered, pts[0]] : ordered;
+      const legs = seqp.slice(1).map((p, i) => +mi(seqp[i], p).toFixed(2)), total = legs.reduce((s, x) => s + x, 0);
+      return { order, legs, miles: +total.toFixed(1), minutes: Math.round(total * 2), line: seqp };
     }
+  }
+
+  function solveOrder(D, roundtrip) {
+    const n = D.length, stops = Array.from({ length: n - 1 }, (_, i) => i + 1);
+    const cost = ord => { let c = 0, at = 0; for (const s of ord) { c += D[at][s]; at = s; } return c + (roundtrip ? D[at][0] : 0); };
+    let best = stops.slice(), bestC = cost(best);
+    if (stops.length <= 8) {
+      const perm = (rest, path) => {
+        if (!rest.length) { const c = cost(path); if (c < bestC) { bestC = c; best = path.slice(); } return; }
+        rest.forEach((s, i) => { path.push(s); perm(rest.slice(0, i).concat(rest.slice(i + 1)), path); path.pop(); });
+      };
+      perm(stops, []);
+    } else {
+      const left = new Set(stops), ord = []; let at = 0;
+      while (left.size) { let nx = null; left.forEach(s => { if (nx === null || D[at][s] < D[at][nx]) nx = s; }); ord.push(nx); left.delete(nx); at = nx; }
+      best = ord; bestC = cost(ord);
+      for (let improved = true; improved;) {
+        improved = false;
+        for (let i = 0; i < best.length - 1; i++) for (let k = i + 1; k < best.length; k++) {
+          const cand = best.slice(0, i).concat(best.slice(i, k + 1).reverse(), best.slice(k + 1)), c = cost(cand);
+          if (c < bestC - 1) { best = cand; bestC = c; improved = true; }
+        }
+      }
+    }
+    return [0, ...best];
   }
 
   window.CC_DEMO = { client, geo };

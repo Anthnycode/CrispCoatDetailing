@@ -1,7 +1,7 @@
-/* Maps tab: the day's jobs on a map, the driving route (in appointment order or the shortest order),
+/* Maps tab: the day's jobs on a map, the driving route (in appointment order or the cheapest order on gas, fewest road miles),
    miles + fuel for the day, a mileage log, and home base / fuel settings.
    Map: Leaflet + OpenStreetMap. Addresses and routes go through /api/geo (free Census geocoder + OSRM). */
-const MAP = { day: todayKey(), mode: "time", roundtrip: true, map: null, layer: null, cache: {}, busy: false, msg: "" };
+const MAP = { day: todayKey(), mode: "gas", roundtrip: true, map: null, layer: null, cache: {}, busy: false, msg: "" };
 
 RENDER.maps = function () {
   if (needUpdate("#routePanel")) { $("#mileage").innerHTML = ""; $("#mapSettings").innerHTML = ""; return; }
@@ -19,7 +19,7 @@ function renderMapDay() {
     <input class="inp" type="date" id="mdPick" value="${MAP.day}" style="width:auto">
     <button class="calnav" data-md="1" aria-label="Next day">›</button>
     ${MAP.day !== todayKey() ? `<button class="btn btn-sm" data-md="today">Today</button>` : ""}
-    <div class="seg" id="mdMode"><button data-r="time" aria-pressed="${MAP.mode === "time"}">By appointment time</button><button data-r="short" aria-pressed="${MAP.mode === "short"}">Shortest drive</button></div>
+    <div class="seg" id="mdMode"><button data-r="gas" aria-pressed="${MAP.mode === "gas"}">Cheapest on gas</button><button data-r="time" aria-pressed="${MAP.mode === "time"}">By appointment time</button></div>
     <span class="who">${n} job${n === 1 ? "" : "s"}</span>`;
 }
 $("#mapDay").addEventListener("click", e => {
@@ -78,8 +78,8 @@ async function planRoute() {
   const key = [day, MAP.mode, MAP.roundtrip, ...pts.map(p => p.join(","))].join("|");
   let r = MAP.cache[key], alt = null;
   try {
-    if (!r) r = MAP.cache[key] = await geoApi({ op: "route", points: pts, optimize: MAP.mode === "short", roundtrip: MAP.roundtrip });
-    if (MAP.mode === "short") { const k2 = key.replace("|short|", "|time|"); alt = MAP.cache[k2] || (MAP.cache[k2] = await geoApi({ op: "route", points: pts, optimize: false, roundtrip: MAP.roundtrip }).catch(() => null)); }
+    if (!r) r = MAP.cache[key] = await geoApi({ op: "route", points: pts, optimize: MAP.mode === "gas", roundtrip: MAP.roundtrip });
+    if (MAP.mode === "gas") { const k2 = key.replace("|gas|", "|time|"); alt = MAP.cache[k2] || (MAP.cache[k2] = await geoApi({ op: "route", points: pts, optimize: false, roundtrip: MAP.roundtrip }).catch(() => null)); }
   } catch (e) {
     panel.innerHTML = `<h3>Route</h3><div class="empty">${e.status === 401 ? "Your login expired. Log out and back in." : "The routing service didn't answer. Try again in a minute."}</div>`; return;
   }
@@ -101,7 +101,7 @@ async function planRoute() {
   const gm = "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + encodeURIComponent(home.address) +
     "&destination=" + encodeURIComponent(MAP.roundtrip ? home.address : fullAddr(stops[stops.length - 1])) +
     "&waypoints=" + encodeURIComponent((MAP.roundtrip ? stops : stops.slice(0, -1)).map(fullAddr).join("|"));
-  const outOfOrder = MAP.mode === "short" && stops.some((b, i) => i && b.hour < stops[i - 1].hour);
+  const outOfOrder = MAP.mode === "gas" && stops.some((b, i) => i && b.hour < stops[i - 1].hour);
   panel.innerHTML = `<h3>Route</h3>
     <ol class="stops">
       <li><span class="n home">H</span><span>Leave home base<small>${esc(home.address)}</small></span><span></span></li>
@@ -109,8 +109,9 @@ async function planRoute() {
       ${MAP.roundtrip ? `<li><span class="n home">H</span><span>Back home</span><span class="mi">${num(back)} mi</span></li>` : ""}
     </ol>
     ${missing.length ? `<p class="note warn">Not on the map (address not found): ${missing.map(b => esc(b.name)).join(", ")}. Fix the address on the customer to include it.</p>` : ""}
-    ${saved > 0.2 ? `<p class="note lime">This order saves ${num(saved)} mi (${money2(saved / f.mpg * f.price)}) compared to appointment order.</p>` : MAP.mode === "short" && alt ? `<p class="note">Appointment order is already the shortest.</p>` : ""}
-    ${outOfOrder ? `<p class="note">Heads up: this order doesn't follow the appointment times. Use it when customers are flexible.</p>` : ""}
+    ${MAP.mode === "gas" ? `<p class="note">Stops are ordered for the fewest miles, which is the lowest gas cost.</p>` : ""}
+    ${saved > 0.2 ? `<p class="note lime">Saves ${num(saved)} mi and ${money2(saved / f.mpg * f.price)} in gas compared to going in appointment order.</p>` : MAP.mode === "gas" && alt ? `<p class="note">Appointment order is already the cheapest on gas.</p>` : ""}
+    ${outOfOrder ? `<p class="note">Heads up: this order doesn't follow the appointment times. Text customers if a start time needs to move, or switch to By appointment time.</p>` : ""}
     <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="rtHome" ${MAP.roundtrip ? "checked" : ""}> End the day back home</label></div>
     <div class="row" style="margin-top:14px">
       <a class="btn btn-sm" href="${esc(gm)}" target="_blank" rel="noopener">Open in Google Maps</a>

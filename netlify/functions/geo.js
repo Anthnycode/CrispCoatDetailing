@@ -31,31 +31,52 @@ async function geocode(q) {
   return null;
 }
 
-// points[0] is home base. optimize: shortest order (OSRM trip); otherwise keep the given order.
-async function route(points, optimize, roundtrip) {
-  const coords = points.map(([lat, lng]) => `${(+lng).toFixed(6)},${(+lat).toFixed(6)}`).join(";");
-  const common = "overview=full&geometries=geojson&steps=false";
-  let order, legs, distance, duration, line;
-  if (optimize && points.length > 2) {
-    const d = await get(`${OSRM}/trip/v1/driving/${coords}?source=first&roundtrip=${roundtrip ? "true" : "false"}${roundtrip ? "" : "&destination=any"}&${common}`);
-    if (!d || d.code !== "Ok") throw new Error("no_route");
-    const trip = d.trips[0];
-    order = d.waypoints.map((w, i) => ({ i, at: w.waypoint_index })).sort((a, b) => a.at - b.at).map(x => x.i);
-    legs = trip.legs; distance = trip.distance; duration = trip.duration; line = trip.geometry.coordinates;
+// Cheapest order for gas = fewest road miles. D is the road-distance matrix (meters), stop 0 is home base.
+// Up to 8 stops: tries every order. More: nearest-neighbor start, then 2-opt swaps until nothing improves.
+function solveOrder(D, roundtrip) {
+  const n = D.length, stops = Array.from({ length: n - 1 }, (_, i) => i + 1);
+  const cost = ord => { let c = 0, at = 0; for (const s of ord) { c += D[at][s]; at = s; } return c + (roundtrip ? D[at][0] : 0); };
+  let best = stops.slice(), bestC = cost(best);
+  if (stops.length <= 8) {
+    const perm = (rest, path) => {
+      if (!rest.length) { const c = cost(path); if (c < bestC) { bestC = c; best = path.slice(); } return; }
+      rest.forEach((s, i) => { path.push(s); perm(rest.slice(0, i).concat(rest.slice(i + 1)), path); path.pop(); });
+    };
+    perm(stops, []);
   } else {
-    const seq = roundtrip ? coords + ";" + coords.split(";")[0] : coords;
-    const d = await get(`${OSRM}/route/v1/driving/${seq}?${common}`);
-    if (!d || d.code !== "Ok") throw new Error("no_route");
-    const rt = d.routes[0];
-    order = points.map((_, i) => i);
-    legs = rt.legs; distance = rt.distance; duration = rt.duration; line = rt.geometry.coordinates;
+    const left = new Set(stops), ord = []; let at = 0;
+    while (left.size) { let nx = null; left.forEach(s => { if (nx === null || D[at][s] < D[at][nx]) nx = s; }); ord.push(nx); left.delete(nx); at = nx; }
+    best = ord; bestC = cost(ord);
+    for (let improved = true; improved;) {
+      improved = false;
+      for (let i = 0; i < best.length - 1; i++) for (let k = i + 1; k < best.length; k++) {
+        const cand = best.slice(0, i).concat(best.slice(i, k + 1).reverse(), best.slice(k + 1)), c = cost(cand);
+        if (c < bestC - 1) { best = cand; bestC = c; improved = true; }
+      }
+    }
   }
+  return [0, ...best];
+}
+
+// points[0] is home base. optimize: the order with the fewest road miles (lowest gas cost); otherwise keep the given order.
+async function route(points, optimize, roundtrip) {
+  const c = points.map(([lat, lng]) => `${(+lng).toFixed(6)},${(+lat).toFixed(6)}`);
+  let order = points.map((_, i) => i);
+  if (optimize && points.length > 2) {
+    const t = await get(`${OSRM}/table/v1/driving/${c.join(";")}?annotations=distance`);
+    if (!t || t.code !== "Ok" || !t.distances) throw new Error("no_table");
+    order = solveOrder(t.distances.map(r => r.map(x => (x == null ? 1e12 : x))), roundtrip);
+  }
+  const seq = order.map(i => c[i]).concat(roundtrip ? [c[0]] : []).join(";");
+  const d = await get(`${OSRM}/route/v1/driving/${seq}?overview=full&geometries=geojson&steps=false`);
+  if (!d || d.code !== "Ok") throw new Error("no_route");
+  const rt = d.routes[0];
   return {
     order,                                             // visiting order, as indexes into points (starts with 0 = base)
-    legs: legs.map(l => +(l.distance / M_PER_MI).toFixed(2)),  // legs[k] = miles from stop k to stop k+1 in that order (last = back home)
-    miles: +(distance / M_PER_MI).toFixed(1),
-    minutes: Math.round(duration / 60),
-    line: line.map(([lng, lat]) => [+lat.toFixed(5), +lng.toFixed(5)]),
+    legs: rt.legs.map(l => +(l.distance / M_PER_MI).toFixed(2)),  // legs[k] = miles from stop k to stop k+1 in that order (last = back home)
+    miles: +(rt.distance / M_PER_MI).toFixed(1),
+    minutes: Math.round(rt.duration / 60),
+    line: rt.geometry.coordinates.map(([lng, lat]) => [+lat.toFixed(5), +lng.toFixed(5)]),
   };
 }
 
@@ -78,3 +99,5 @@ exports.handler = async (event) => {
     return json(400, { error: "bad_op" });
   } catch (e) { return json(502, { error: "map_service_unavailable" }); }
 };
+
+exports.solveOrder = solveOrder;

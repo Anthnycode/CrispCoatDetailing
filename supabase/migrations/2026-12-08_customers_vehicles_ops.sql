@@ -71,10 +71,9 @@ create table if not exists products (
   on_hand        numeric not null default 0,   -- in units
   reorder_at     numeric,
   side           text not null default 'ext' check (side in ('ext','int','any')),
-  pkgs           text[] not null default '{mini,plus,premium}',
-  per_sedan      numeric not null default 0,   -- amount used per vehicle, by size
-  per_mid        numeric not null default 0,
-  per_suv        numeric not null default 0,
+  -- amount used per job, by package and vehicle size; a package that's missing or 0 doesn't use it
+  -- e.g. {"mini": {"sedan": 1, "mid": 1.5, "suv": 2}, "premium": {"sedan": 2, "mid": 2.5, "suv": 3}}
+  amounts        jsonb not null default '{}'::jsonb,
   active         boolean not null default true,
   notes          text
 );
@@ -176,10 +175,10 @@ declare p products; amt numeric; pk text; sc text;
 begin
   if new.status = 'done' and old.status is distinct from 'done' then
     pk := booking_pkg(new); sc := booking_scope(new);
-    for p in select * from products where active and pk = any(pkgs)
+    for p in select * from products where active
       and (side = 'any' or (side = 'ext' and sc in ('full','ext')) or (side = 'int' and sc in ('full','int')))
     loop
-      amt := case coalesce(new.size, 'sedan') when 'mid' then p.per_mid when 'suv' then p.per_suv else p.per_sedan end;
+      amt := nullif(p.amounts -> pk ->> coalesce(new.size, 'sedan'), '')::numeric;
       if coalesce(amt, 0) > 0 then
         insert into job_usage(booking_ref, product_id, name, unit, amount, unit_cost)
         values (new.ref, p.id, p.name, p.unit, amt,

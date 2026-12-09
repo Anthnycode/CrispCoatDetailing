@@ -2,11 +2,15 @@
 const SIDE_NAMES = { ext: "Exterior", int: "Interior", any: "Every job" };
 const PKG_KEYS = ["mini", "plus", "premium", "ceramic", "other"];
 const unitCost = p => +p.container_size > 0 ? (+p.container_cost || 0) / +p.container_size : 0;
-const perSize = (p, size) => +({ sedan: p.per_sedan, mid: p.per_mid, suv: p.per_suv })[size] || 0;
+const SIZE_KEYS = ["sedan", "mid", "suv"];
+// how much one job of this package and vehicle size uses (0 = not used)
+const amt = (p, pkg, size) => +((p.amounts || {})[pkg] || {})[size] || 0;
+const pkgsOf = p => PKG_KEYS.filter(k => SIZE_KEYS.some(z => amt(p, k, z) > 0));
+const range = (a, b, f) => a === b ? f(a) : f(a) + "–" + f(b);
 const unitTxt = (n, u) => num(n, 2) + " " + (u || "");
 // Products a job of this package/scope uses (same rule as the database trigger)
-const usedBy = (p, pkg, scope) => p.active && (p.pkgs || []).includes(pkg) && (p.side === "any" || (p.side === "ext" && scope !== "int") || (p.side === "int" && scope !== "ext"));
-const jobChem = (pkg, scope, size) => DB.products.filter(p => usedBy(p, pkg, scope)).reduce((s, p) => s + perSize(p, size) * unitCost(p), 0);
+const usedBy = (p, pkg, scope) => p.active && (p.side === "any" || (p.side === "ext" && scope !== "int") || (p.side === "int" && scope !== "ext"));
+const jobChem = (pkg, scope, size) => DB.products.filter(p => usedBy(p, pkg, scope)).reduce((s, p) => s + amt(p, pkg, size) * unitCost(p), 0);
 
 RENDER.inventory = function () {
   if (needUpdate("#invRows")) { $("#invStats").innerHTML = ""; $("#invMatrix").innerHTML = ""; return; }
@@ -22,16 +26,17 @@ RENDER.inventory = function () {
   ].map(([k, v, hi]) => `<div class="stat ${hi ? "hi" : ""}"><small>${k}</small><b>${v}</b></div>`).join("");
   $("#invRows").innerHTML = ps.length ? ps.map(p => {
     const isLow = p.reorder_at != null && +p.on_hand <= +p.reorder_at, cap = Math.max(+p.container_size || 0, +p.on_hand || 0, 1);
-    const per = [p.per_sedan, p.per_mid, p.per_suv].map(x => num(x, 2));
+    const used = pkgsOf(p), all = used.flatMap(k => SIZE_KEYS.map(z => amt(p, k, z))).filter(x => x > 0);
+    const lo = all.length ? Math.min(...all) : 0, hi = all.length ? Math.max(...all) : 0;
     return `<tr${p.active ? "" : ' class="dim"'}>
       <td><b>${esc(p.name)}</b><small>${esc(p.category || "")}${p.active ? "" : " · not in use"}</small></td>
       <td>${unitTxt(p.on_hand, p.unit)}${isLow ? ` <span class="warn">· low</span>` : ""}<div class="meter${isLow ? " low" : ""}"><i style="width:${Math.max(0, Math.min(100, (+p.on_hand / cap) * 100)).toFixed(0)}%"></i></div></td>
-      <td>${esc(SIDE_NAMES[p.side])}<small>${(p.pkgs || []).map(k => PKG_NAMES[k]).join(", ") || "No packages"}</small></td>
-      <td class="num">${per[0] === per[1] && per[1] === per[2] ? per[0] : per.join(" / ")} ${esc(p.unit)}<small>${per[0] === per[1] && per[1] === per[2] ? "any size" : "sedan / mid / SUV"}</small></td>
-      <td class="num">${money2(perSize(p, "sedan") * unitCost(p))}<small>${money2(unitCost(p))} per ${esc(p.unit)}</small></td>
+      <td>${esc(SIDE_NAMES[p.side])}<small>${used.map(k => PKG_NAMES[k]).join(", ") || "No packages yet"}</small></td>
+      <td class="num">${used.length ? range(lo, hi, x => num(x, 2)) + " " + esc(p.unit) : "–"}<small>${used.map(k => { const v = SIZE_KEYS.map(z => amt(p, k, z)).filter(x => x > 0); return PKG_NAMES[k].split(" ")[0] + " " + range(Math.min(...v), Math.max(...v), x => num(x, 2)); }).join(" · ")}</small></td>
+      <td class="num">${used.length ? range(lo * unitCost(p), hi * unitCost(p), money2) : "–"}<small>${money2(unitCost(p))} per ${esc(p.unit)}</small></td>
       <td class="num"><div class="row" style="justify-content:flex-end"><button class="btn btn-sm" data-restock="${p.id}">Restock</button><button class="btn btn-sm" data-edit-product="${p.id}">Edit</button></div></td>
     </tr>`;
-  }).join("") : `<tr><td colspan="6"><div class="empty">Add your chemicals with "Add chemical". Example: tire shine, exterior jobs on Mini, Plus and Premium, 1 oz per sedan and 2 oz per truck.</div></td></tr>`;
+  }).join("") : `<tr><td colspan="6"><div class="empty">Add your chemicals with "Add chemical". Example: tire shine, exterior jobs, Mini 1 oz per sedan and 2 oz per truck, Premium 2 oz and 3 oz.</div></td></tr>`;
   const sizes = ["sedan", "mid", "suv"];
   const rowsM = [["mini", "full"], ["mini", "ext"], ["mini", "int"], ["plus", "full"], ["plus", "ext"], ["plus", "int"], ["premium", "full"], ["premium", "ext"], ["premium", "int"], ["ceramic", "full"]];
   $("#invMatrix").innerHTML = rowsM.map(([pk, sc]) => `<tr><td>${PKG_NAMES[pk]}${pk === "ceramic" ? "" : " · " + SCOPE_NAMES[sc]}</td>${sizes.map(z => `<td class="num">${money2(jobChem(pk, sc, z))}</td>`).join("")}</tr>`).join("");
@@ -46,7 +51,7 @@ document.addEventListener("click", e => {
 
 function editProduct(p) {
   const isNew = !p;
-  p = p || { name: "", category: "", unit: "oz", container_size: 128, container_cost: "", on_hand: 0, reorder_at: "", side: "ext", pkgs: ["mini", "plus", "premium"], per_sedan: 1, per_mid: 1, per_suv: 1, active: true, notes: "" };
+  p = p || { name: "", category: "", unit: "oz", container_size: 128, container_cost: "", on_hand: 0, reorder_at: "", side: "ext", amounts: {}, active: true, notes: "" };
   const units = ["oz", "ml", "gal", "each", "pad", "towel"];
   openDrawer(isNew ? "Add chemical" : "Edit chemical", `<form class="form" id="epForm">
     <div class="field full"><label for="ep-name">Name</label><input id="ep-name" name="name" value="${esc(p.name)}" placeholder="Tire shine" required></div>
@@ -60,13 +65,10 @@ function editProduct(p) {
     <h4>Used on</h4>
     <div class="field full"><span class="flabel">Which jobs</span><div class="checks">${Object.entries(SIDE_NAMES).map(([k, v]) => `<label><input type="radio" name="side" value="${k}" ${k === p.side ? "checked" : ""}> ${v}</label>`).join("")}</div>
       <p class="note" style="margin:4px 0 0">Exterior = full details and exterior-only jobs. Interior = full details and interior-only jobs.</p></div>
-    <div class="field full"><span class="flabel">Packages</span><div class="checks">${PKG_KEYS.map(k => `<label><input type="checkbox" name="pkgs" value="${k}" ${(p.pkgs || []).includes(k) ? "checked" : ""}> ${PKG_NAMES[k]}</label>`).join("")}</div></div>
-    <div class="field full"><span class="flabel">Amount per vehicle (<span data-u>${esc(p.unit)}</span>)</span>
-      <div class="form" style="grid-template-columns:repeat(3,1fr)">
-        <div class="field"><label for="ep-s">Sedan</label><input id="ep-s" name="per_sedan" type="number" step="0.01" min="0" value="${esc(p.per_sedan)}"></div>
-        <div class="field"><label for="ep-m">Mid Size</label><input id="ep-m" name="per_mid" type="number" step="0.01" min="0" value="${esc(p.per_mid)}"></div>
-        <div class="field"><label for="ep-l">SUV / Truck</label><input id="ep-l" name="per_suv" type="number" step="0.01" min="0" value="${esc(p.per_suv)}"></div>
-      </div></div>
+    <div class="field full"><span class="flabel">Amount per job (<span data-u>${esc(p.unit)}</span>). Leave a package blank if it doesn't use this.</span>
+      <div class="tbl-wrap"><table class="amts"><thead><tr><th>Package</th><th class="num">Sedan</th><th class="num">Mid Size</th><th class="num">SUV / Truck</th><th></th></tr></thead><tbody>
+      ${PKG_KEYS.map(k => `<tr><td>${PKG_NAMES[k]}</td>${SIZE_KEYS.map(z => `<td class="num"><input class="inp" type="number" step="0.01" min="0" inputmode="decimal" name="a_${k}_${z}" value="${amt(p, k, z) || ""}" aria-label="${PKG_NAMES[k]} ${z}"></td>`).join("")}<td><button type="button" class="linkbtn" style="margin:0" data-fill="${k}" title="Copy the sedan amount to the other sizes">Same for all</button></td></tr>`).join("")}
+      </tbody></table></div></div>
     <p class="note" id="epCost" style="grid-column:1/-1;margin:0"></p>
     <div class="field full"><div class="checks"><label><input type="checkbox" name="active" ${p.active ? "checked" : ""}> In use (counts toward job costs)</label></div></div>
     <div class="field full"><label for="ep-notes">Notes</label><textarea id="ep-notes" name="notes" placeholder="Dilution, where to buy">${esc(p.notes || "")}</textarea></div>
@@ -74,11 +76,18 @@ function editProduct(p) {
     <div class="drawer-foot" style="grid-column:1/-1">${isNew ? "" : `<button type="button" class="btn" data-ep-del style="margin-right:auto">Delete</button>`}<button type="button" class="btn" data-close>Cancel</button><button class="btn btn-lime">Save</button></div>
   </form>`);
   const form = $("#epForm");
-  const read = () => { const fd = new FormData(form); const o = Object.fromEntries(fd); o.pkgs = fd.getAll("pkgs"); o.active = fd.has("active"); return o; };
+  const read = () => {
+    const fd = new FormData(form); const o = Object.fromEntries(fd); o.active = fd.has("active"); o.amounts = {};
+    PKG_KEYS.forEach(k => { const row = {}; SIZE_KEYS.forEach(z => { const v = +o[`a_${k}_${z}`]; if (v > 0) row[z] = v; }); if (Object.keys(row).length) o.amounts[k] = row; });
+    return o;
+  };
+  form.addEventListener("click", e => { const f = e.target.closest("[data-fill]"); if (!f) return; const k = f.dataset.fill, v = form[`a_${k}_sedan`].value; SIZE_KEYS.slice(1).forEach(z => (form[`a_${k}_${z}`].value = v)); preview(); });
   const preview = () => {
     const o = read(), uc = +o.container_size > 0 ? (+o.container_cost || 0) / +o.container_size : 0;
     $$("#epForm [data-u]").forEach(s => (s.textContent = o.unit));
-    $("#epCost").textContent = uc ? `${money2(uc)} per ${o.unit}. Per job: sedan ${money2(uc * (+o.per_sedan || 0))}, mid ${money2(uc * (+o.per_mid || 0))}, SUV/truck ${money2(uc * (+o.per_suv || 0))}.` : "Add the container size and price to see the cost per job.";
+    const used = Object.keys(o.amounts);
+    $("#epCost").textContent = !uc ? "Add the container size and price to see the cost per job." : !used.length ? `${money2(uc)} per ${o.unit}. Fill in the packages that use it.` :
+      `${money2(uc)} per ${o.unit}. Sedan cost per job: ` + used.map(k => `${PKG_NAMES[k].split(" ")[0]} ${money2(uc * (o.amounts[k].sedan || 0))}`).join(", ") + ".";
   };
   form.addEventListener("input", preview); preview();
   form.addEventListener("submit", async e => {
@@ -87,7 +96,7 @@ function editProduct(p) {
     if (!o.name.trim()) return ($("#epErr").textContent = "Give it a name.");
     const n = x => (x === "" || x == null ? null : +x);
     const row = { name: o.name.trim(), category: o.category.trim() || null, unit: o.unit, container_size: n(o.container_size), container_cost: n(o.container_cost), on_hand: n(o.on_hand) || 0,
-      reorder_at: n(o.reorder_at), side: o.side || "ext", pkgs: o.pkgs, per_sedan: n(o.per_sedan) || 0, per_mid: n(o.per_mid) || 0, per_suv: n(o.per_suv) || 0, active: o.active, notes: o.notes.trim() || null };
+      reorder_at: n(o.reorder_at), side: o.side || "ext", amounts: o.amounts, active: o.active, notes: o.notes.trim() || null };
     const { error } = isNew ? await sb.from("products").insert(row) : await sb.from("products").update(row).eq("id", p.id);
     if (error) return ($("#epErr").textContent = "Couldn't save: " + error.message);
     closeDrawer(); loadAll();
