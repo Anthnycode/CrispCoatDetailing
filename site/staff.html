@@ -220,6 +220,22 @@ td.pos { color: var(--lime); }
 .price-foot { margin-top: 16px; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .price-foot .linkbtn { margin: 0; }
 .price-foot .note { margin: 0; }
+.pk-foot { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); z-index: 2; }
+.pk { background: var(--bg-2); border: 1px solid var(--line); padding: 16px; margin-bottom: 14px; }
+.pk-head { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) auto auto; gap: 12px; align-items: end; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.pk-head .field { margin: 0; }
+.pk-name { font-weight: 800; font-size: 18px; }
+.pk-pick { display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 14px; padding-bottom: 10px; white-space: nowrap; }
+.pk-tools { display: flex; gap: 6px; }
+.pk-body { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 20px; padding-top: 14px; }
+.pk h5 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); }
+.pk-lines ol { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.pk-lines li { display: flex; gap: 6px; }
+.pk-lines li .inp { flex: 1; min-width: 0; }
+.pk-lines .linkbtn { margin: 0; }
+.iconbtn { width: 36px; flex: none; border: 1px solid var(--line); background: var(--bg-3); color: var(--mute); font-size: 18px; line-height: 1; cursor: pointer; }
+.iconbtn:hover { color: var(--bad); border-color: var(--bad); }
+@media (max-width: 900px) { .pk-head { grid-template-columns: 1fr 1fr; } .pk-body { grid-template-columns: 1fr; } }
 .field > .flabel { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .line svg { display: block; width: 100%; height: auto; overflow: visible; }
 .line text { fill: var(--dim); font: 600 11px var(--body); }
@@ -285,7 +301,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
       <button data-tab="maps">Maps</button>
       <button data-tab="inventory">Inventory</button>
       <button data-tab="analytics">Analytics</button>
-      <button data-tab="prices">Prices</button>
+      <button data-tab="packages">Packages</button>
       <button data-tab="avail">Availability</button>
     </nav>
     <span class="who" id="who"></span>
@@ -363,11 +379,14 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
         <table><thead><tr><th>Package</th><th class="num">Jobs</th><th class="num">Income</th><th class="num">Avg cost</th><th class="num">Avg profit</th></tr></thead><tbody id="anPkg"></tbody></table></div>
     </section>
 
-    <section id="prices" hidden>
-      <div class="bar"><h2>Prices</h2></div>
-      <div class="panel">
-        <p class="who" style="margin:0 0 14px">What the booking page shows for each package. Appointments already booked keep the price they were booked at.</p>
-        <form id="priceForm"></form>
+    <section id="packages" hidden>
+      <div class="bar"><h2>Packages</h2><button type="button" class="btn btn-lime" data-pk-add>+ Add package</button></div>
+      <p class="who" style="margin:0 0 14px">What the website shows: each package, what it includes and its prices. Changes go live when you press Save. Appointments already booked keep the package and price they were booked with.</p>
+      <div id="pkList"></div>
+      <p class="note" style="margin:12px 0 0">Full is exterior plus interior until you type your own Full price, for example to give a discount for booking both.</p>
+      <div class="row price-foot pk-foot">
+        <button type="button" class="linkbtn" data-pk-reset>Put back the original packages</button>
+        <div class="row"><span class="note" id="pkMsg"></span><button type="button" class="btn" data-pk-undo>Undo changes</button><button type="button" class="btn btn-lime" data-pk-save>Save packages</button></div>
       </div>
     </section>
 
@@ -407,7 +426,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 <script src="/staff/maps.js"></script>
 <script src="/staff/inventory.js"></script>
 <script src="/staff/analytics.js"></script>
-<script src="/staff/prices.js"></script>
+<script src="/staff/packages.js"></script>
 <script src="/staff/avail.js"></script>
 <script>start();</script>
 </body>

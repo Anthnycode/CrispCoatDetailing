@@ -47,7 +47,7 @@ exports.handler = async (event) => {
     const job = {
       day, hour, name, phone: e164(phone), address,
       service: clip(b.service, 120) || "Detail", size: pick(b.size, ["sedan", "mid", "suv"]), quoted,
-      pkg: pick(b.pkg, ["mini", "plus", "premium", "ceramic", "other"]), scope: pick(b.scope, ["full", "ext", "int"]),
+      pkg: /^[a-z0-9_-]{1,24}$/i.test(String(b.pkg || "")) ? String(b.pkg) : null, scope: pick(b.scope, ["full", "ext", "int"]),
       email: clip(b.email, 120) || null, town: clip(b.town, 60), vehicle: clip(b.vehicle, 80) || null, notes: clip(b.notes, 600) || null,
       terms_version: clip(b.terms_version, 20) || null, status: "new", source: "website",
       ...(vehicle ? { vehicle } : {}), ...(weeks ? { repeat_weeks: weeks, repeat_until: until } : {}),

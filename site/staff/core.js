@@ -20,13 +20,55 @@ const fmtPhone = p => { const d = String(p || "").replace(/\D/g, "").slice(-10);
 
 // Prices and packages, same as the public site
 const SIZES = [{ id: "sedan", name: "Sedan" }, { id: "mid", name: "Mid Size" }, { id: "suv", name: "SUV / Truck" }];
-const PRICES = { sedan: { mini: [60, 60], plus: [110, 70], premium: [160, 100] }, mid: { mini: [80, 80], plus: [130, 90], premium: [180, 120] }, suv: { mini: [90, 90], plus: [150, 100], premium: [200, 140] } };
-const PKG_NAMES = { mini: "Mini", plus: "Plus", premium: "Premium", ceramic: "Ceramic / correction", other: "Other" };
+// The packages Christopher edits on the Packages tab (settings "packages"). These are the originals.
+const DEFAULT_PACKAGES = [
+  { id: "mini", name: "Mini", tag: "Maintenance",
+    ext: ["Two-step foam bath", "100% hand wash & dry", "Rim & tire detail + tire shine", "Interior & exterior glass"],
+    int: ["Interior vacuum", "Wipe down all upholstery"],
+    prices: { sedan: [60, 60], mid: [80, 80], suv: [90, 90] } },
+  { id: "plus", name: "Plus", tag: "Most picked", pick: true,
+    ext: ["Everything in Mini", "Full iron decontamination", "Clay bar + 3 week sealant", "Plastic & trim dressing"],
+    int: ["Full interior blow out", "Interior scent of your choice"],
+    prices: { sedan: [110, 70], mid: [130, 90], suv: [150, 100] } },
+  { id: "premium", name: "Premium", tag: "The reset",
+    ext: ["Everything in Plus", "Clay bar + 3 month sealant", "Spot buffing", "Engine bay detail"],
+    int: ["Full interior steam clean", "Stain removal", "Seat shampoo or leather conditioning", "All carpets shampooed"],
+    prices: { sedan: [160, 100], mid: [180, 120], suv: [200, 140] } },
+];
+let PACKAGES = JSON.parse(JSON.stringify(DEFAULT_PACKAGES));
+const PRICES = { sedan: {}, mid: {}, suv: {} };
+const PKG_NAMES = {};
+const okPrice = v => Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every(n => n !== null && n !== "" && +n >= 0);
+// Use the saved packages (or the originals), and the older saved "prices" for packages that have no prices of their own.
+function applyPackages(saved, oldPrices) {
+  const list = Array.isArray(saved) && saved.length ? saved : DEFAULT_PACKAGES;
+  PACKAGES = JSON.parse(JSON.stringify(list)).filter(p => p && p.id && p.name);
+  SIZES.forEach(({ id: z }) => { Object.keys(PRICES[z]).forEach(k => delete PRICES[z][k]); });
+  Object.keys(PKG_NAMES).forEach(k => delete PKG_NAMES[k]);
+  PACKAGES.forEach(p => {
+    p.ext = Array.isArray(p.ext) ? p.ext : []; p.int = Array.isArray(p.int) ? p.int : []; p.prices = p.prices || {};
+    SIZES.forEach(({ id: z }) => {
+      const own = p.prices[z], old = !Array.isArray(saved) && oldPrices && oldPrices[z] && oldPrices[z][p.id];
+      PRICES[z][p.id] = (okPrice(old) ? old : okPrice(own) ? own : [0, 0]).map(Number);
+      p.prices[z] = PRICES[z][p.id];
+    });
+    PKG_NAMES[p.id] = p.name;
+  });
+  PKG_NAMES.ceramic = "Ceramic / correction"; PKG_NAMES.other = "Other";
+}
+applyPackages(null);
+// A booking's package name, even for a package that was removed later
+const pkgName = k => PKG_NAMES[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : "Other");
 const SCOPE_NAMES = { full: "Full detail", ext: "Exterior only", int: "Interior only" };
 const OTHER_SERVICES = ["Boat", "RV or trailer", "Fleet", "Motorcycle / powersports", "Other"];
 const priceOf = (size, pkg, scope) => { const p = PRICES[size] && PRICES[size][pkg]; if (!p) return null; return scope === "ext" ? p[0] : scope === "int" ? p[1] : (p[2] != null ? p[2] : p[0] + p[1]); };
 // Older bookings don't have pkg/scope columns filled in: read them from the service text
-const pkgOf = b => b.pkg || (/^(mini|plus|premium)\b/i.test(b.service || "") ? b.service.split(" ")[0].toLowerCase() : /ceramic|correction/i.test(b.service || "") ? "ceramic" : "other");
+const pkgOf = b => {
+  if (b.pkg) return b.pkg;
+  const first = String(b.service || "").split(" · ")[0].trim().toLowerCase();
+  const hit = PACKAGES.find(p => p.name.toLowerCase() === first) || DEFAULT_PACKAGES.find(p => p.name.toLowerCase() === first);
+  return hit ? hit.id : /ceramic|correction/i.test(b.service || "") ? "ceramic" : "other";
+};
 const scopeOf = b => b.scope || (/exterior only/i.test(b.service || "") ? "ext" : /interior only/i.test(b.service || "") ? "int" : "full");
 
 // An invite or reset link lands here with its token in the address; read it before the client consumes it.
@@ -99,7 +141,7 @@ async function loadAll() {
     sb.from("products").select("*").order("name"),
     sb.from("job_usage").select("*"),
     sb.from("mileage_log").select("*").gte("day", yearAgo).order("day", { ascending: false }),
-    sb.from("settings").select("*"),
+    sb.from("settings").select("*").neq("key", "ig_token"),
   ]);
   DB.bookings = rows(b); DB.weekly = rows(w); DB.blocks = rows(k); DB.customers = rows(c); DB.vehicles = rows(v);
   DB.series = rows(s); DB.products = rows(p); DB.usage = rows(u); DB.miles = rows(m);
@@ -107,7 +149,7 @@ async function loadAll() {
   DB.bookings.forEach(x => (x.hour = +x.hour)); DB.blocks.forEach(x => x.hour != null && (x.hour = +x.hour));
   DB.weekly.forEach(x => (x.hours = (x.hours || []).map(Number)));
   DB.settings = Object.fromEntries(rows(st).map(x => [x.key, x.value]));
-  if (typeof applyPrices === "function") applyPrices(DB.settings.prices);
+  applyPackages(DB.settings.packages, DB.settings.prices);
   DB.ready = !c.error; // false = database update not run yet
   renderAll();
 }

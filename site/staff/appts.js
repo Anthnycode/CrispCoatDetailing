@@ -117,7 +117,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-new-appt]"
 
 function newAppointment(pre = {}) {
   const f = { textBooked: true, customer_id: null, name: "", phone: "", email: "", address: "", town: "Beaumont", vehicle_id: null, vinfo: null, newVehicle: false,
-    pkg: "plus", scope: "full", size: "sedan", other: OTHER_SERVICES[0], price: "", priceTouched: false, day: addDays(todayKey(), 1), hour: 8, repeat: 0, until: "", notes: "", status: "confirmed", ...pre };
+    pkg: (PACKAGES.find(p => p.pick) || PACKAGES[0] || { id: "other" }).id, scope: "full", size: "sedan", other: OTHER_SERVICES[0], price: "", priceTouched: false, day: addDays(todayKey(), 1), hour: 8, repeat: 0, until: "", notes: "", status: "confirmed", ...pre };
   if (f.customer_id) { const c = DB.customers.find(x => x.id === f.customer_id); if (c) Object.assign(f, { name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "", town: c.town || "" }); }
   const cv = () => DB.vehicles.filter(v => v.customer_id === f.customer_id);
   if (f.customer_id && !f.vehicle_id && cv().length) f.vehicle_id = cv()[cv().length - 1].id;
@@ -211,7 +211,7 @@ function newAppointment(pre = {}) {
     if (!f.address.trim()) return (err.textContent = "Add the address so it shows on the route.");
     if (!f.day) return (err.textContent = "Pick a day.");
     const veh = f.vehicle_id ? { id: f.vehicle_id } : f.vinfo && f.vinfo.make ? { year: f.vinfo.year, make: f.vinfo.make, model: f.vinfo.model, trim: f.vinfo.trim, size: f.vinfo.size, specs: f.vinfo.specs || {}, vin: f.vinfo.vin } : null;
-    const service = f.pkg === "other" ? f.other : f.pkg === "ceramic" ? "Ceramic / correction" : PKG_NAMES[f.pkg] + " · " + SCOPE_NAMES[f.scope];
+    const service = f.pkg === "other" ? f.other : f.pkg === "ceramic" ? "Ceramic / correction" : pkgName(f.pkg) + " · " + SCOPE_NAMES[f.scope];
     const j = {
       customer_id: f.customer_id, name: f.name.trim(), phone: digits ? "+1" + digits.slice(-10) : null, email: f.email.trim() || null, address: f.address.trim(), town: f.town.trim(),
       day: f.day, hour: +f.hour, service, size: f.size, pkg: f.pkg, scope: f.pkg === "other" ? "full" : f.scope, quoted: f.price === "" ? null : Math.round(+f.price),
