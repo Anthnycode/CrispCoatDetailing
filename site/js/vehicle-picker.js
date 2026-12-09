@@ -37,7 +37,7 @@
     function render() {
       const sel = (name, lab, list, cur, ph, disabled) => `<div class="field"><label for="${p}-${name}">${lab}</label>
         <select id="${p}-${name}" name="${p}-${name}" data-vp="${name}" ${disabled ? "disabled" : ""}>
-          <option value="">${ph}</option>${list.map(o => `<option value="${esc(o.value)}" ${String(o.value) === String(cur ?? "") ? "selected" : ""}>${esc(o.text)}</option>`).join("")}
+          <option value="" data-ph>${ph}</option>${list.map(o => `<option value="${esc(o.value)}" ${String(o.value) === String(cur ?? "") ? "selected" : ""}>${esc(o.text)}</option>`).join("")}
         </select></div>`;
       if (mode === "text") {
         el.innerHTML = `<div class="vp vp-text"><div class="field full"><label for="${p}-label">Year, make &amp; model</label>

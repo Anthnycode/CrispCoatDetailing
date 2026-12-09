@@ -24,6 +24,7 @@ nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
 nav button { background: none; border: 0; padding: 10px 10px; font-weight: 700; color: var(--mute); cursor: pointer; border-bottom: 2px solid transparent; }
 nav button[aria-current="page"] { color: var(--text); border-color: var(--lime); }
 .who { color: var(--dim); font-size: 14px; }
+@media (max-width: 1500px) and (min-width: 761px) { header .who { display: none; } }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 10px 16px; border-radius: 2px; border: 1px solid var(--line); background: var(--bg-3); cursor: pointer; }
 .btn:hover { border-color: var(--mute); }
 .btn-lime { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
@@ -190,6 +191,21 @@ td small { color: var(--mute); display: block; }
 td.pos { color: var(--lime); }
 .amts td, .amts th { padding: 5px 6px; }
 .amts input { width: 84px; padding: 8px; text-align: right; }
+.pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pbox { border: 1px solid var(--line); padding: 14px 14px 8px; }
+.pbox h4 { margin: 0 0 8px; font: 800 italic 20px/1 var(--display); text-transform: uppercase; }
+.ptable { width: 100%; }
+.ptable th { text-align: left; font-size: 11px; padding: 4px 6px; }
+.ptable td { padding: 6px; border-bottom: 0; }
+.ptable td[data-full] { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lime); white-space: nowrap; }
+@media (max-width: 1100px) { .pgrid { grid-template-columns: 1fr; } }
+.money-in { position: relative; }
+.money-in span { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
+.money-in input { width: 100%; min-width: 64px; max-width: 110px; padding: 8px 8px 8px 24px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.money-in input::-webkit-inner-spin-button, .money-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.price-foot { margin-top: 16px; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.price-foot .linkbtn { margin: 0; }
+.price-foot .note { margin: 0; }
 .field > .flabel { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .line svg { display: block; width: 100%; height: auto; overflow: visible; }
 .line text { fill: var(--dim); font: 600 11px var(--body); }
@@ -255,6 +271,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
       <button data-tab="maps">Maps</button>
       <button data-tab="inventory">Inventory</button>
       <button data-tab="analytics">Analytics</button>
+      <button data-tab="prices">Prices</button>
       <button data-tab="avail">Availability</button>
     </nav>
     <span class="who" id="who"></span>
@@ -332,6 +349,14 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
         <table><thead><tr><th>Package</th><th class="num">Jobs</th><th class="num">Income</th><th class="num">Avg cost</th><th class="num">Avg profit</th></tr></thead><tbody id="anPkg"></tbody></table></div>
     </section>
 
+    <section id="prices" hidden>
+      <div class="bar"><h2>Prices</h2></div>
+      <div class="panel">
+        <p class="who" style="margin:0 0 14px">What the booking page shows for each package. Full detail is exterior plus interior. Appointments already booked keep the price they were booked at.</p>
+        <form id="priceForm"></form>
+      </div>
+    </section>
+
     <section id="avail" hidden>
       <div class="bar"><h2>Availability</h2></div>
       <div class="grid2">
@@ -356,6 +381,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="config.js"></script>
 <script src="/js/vehicle-picker.js"></script>
+<script src="/js/select.js"></script>
 <script src="/staff/demo.js"></script>
 <script src="/staff/core.js"></script>
 <script src="/staff/appts.js"></script>
@@ -363,6 +389,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 <script src="/staff/maps.js"></script>
 <script src="/staff/inventory.js"></script>
 <script src="/staff/analytics.js"></script>
+<script src="/staff/prices.js"></script>
 <script src="/staff/avail.js"></script>
 <script>start();</script>
 </body>

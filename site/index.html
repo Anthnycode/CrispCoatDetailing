@@ -129,6 +129,7 @@ header.site { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top, 
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .hero-strip { display: flex; flex-wrap: wrap; gap: 10px 0; margin-top: 56px; padding-top: 18px; border-top: 1px solid rgba(238,242,239,.18); font-weight: 600; font-size: 15px; color: #cdd5d0; }
 .hero-strip span + span::before { content: "/"; color: var(--lime); margin: 0 14px; }
+.hero-strip b { font-weight: inherit; }
 @media (max-width: 700px) {
   .hero { min-height: 0; }
   .hero > img { object-position: 40% 50%; }
@@ -503,6 +504,7 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
 .vp-grid { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 10px; }
 @media (max-width: 600px) { .vp-grid { grid-template-columns: 1fr 1fr; } .vp-grid .field:first-child { grid-column: 1 / -1; } }
 .vp select:disabled { opacity: .45; }
+.cs-btn { padding: 13px 14px !important; font-size: 16px !important; }
 .vp-specs { margin: 0; color: var(--mute); font-size: 15px; }
 .vp-err { margin: 0; color: var(--warn); font-size: 14px; }
 .vp-link { justify-self: start; background: none; border: 0; padding: 0; color: var(--mute); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
@@ -513,6 +515,8 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
 .repeat { display: grid; gap: 10px; padding-top: 4px; }
 .repeat .seg { gap: 4px 18px; }
 .repeat p { margin: 0; color: var(--mute); font-size: 15px; }
+.fine { color: var(--mute); font-size: 13px; line-height: 1.45; }
+.repeat p.fine { font-size: 13px; padding-left: 10px; border-left: 2px solid var(--lime); }
 #send[aria-disabled="true"] { opacity: .45; }
 .fine-links { display: flex; gap: 8px; flex-wrap: wrap; }
 .staff-link:hover { color: var(--lime); border-color: var(--lime); }
@@ -558,16 +562,16 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
             <a class="btn btn-lime" href="#book">Book your detail</a>
             <a class="btn btn-line" href="#packages">See prices</a>
           </div>
-          <div class="hero-strip"><span>Details starting at $60</span><span>Open 7 days, 6am–5pm</span><span>Text or call (840) 278-3041</span></div>
+          <div class="hero-strip"><span>Details starting at <b data-from="all">$60</b></span><span>Open 7 days, 6am–5pm</span><span>Text or call (840) 278-3041</span></div>
         </div>
       </div>
       <div class="scroll-cue" aria-hidden="true"><span>Scroll</span><i></i></div>
       <aside class="intro-book" aria-label="Book a detail">
         <p class="ib-kick">Book your detail</p>
         <p class="ib-title">Pick a package, we come to you.</p>
-        <a class="ib-row" href="#packages"><span>Mini</span><b>from $60</b></a>
-        <a class="ib-row" href="#packages"><span>Plus</span><b>from $70</b></a>
-        <a class="ib-row" href="#packages"><span>Premium</span><b>from $100</b></a>
+        <a class="ib-row" href="#packages"><span>Mini</span><b>from <span data-from="mini">$60</span></b></a>
+        <a class="ib-row" href="#packages"><span>Plus</span><b>from <span data-from="plus">$70</span></b></a>
+        <a class="ib-row" href="#packages"><span>Premium</span><b>from <span data-from="premium">$100</span></b></a>
         <a class="btn btn-lime ib-go" href="#book">Choose a time</a>
       </aside>
       <a class="intro-skip" href="#packages">Skip intro</a>
@@ -813,12 +817,13 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
   <div class="wrap">
     <span class="soon">Terms of Service</span>
     <h1 id="terms-h">Booking terms</h1>
-    <p class="upd">Last updated November 23, 2026. These apply to every booking with Crisp Coat Detailing, online, by text or by phone.</p>
+    <p class="upd">Last updated December 9, 2026. These apply to every booking with Crisp Coat Detailing, online, by text or by phone.</p>
     <div class="terms-body">
       <div class="terms-key"><p>The short version: prices on this site are starting prices. Christopher confirms the final price at the walkaround when he arrives, before any work starts. By booking, you agree to pay the price you approve on site.</p></div>
       <div><h2>1. Prices can change on arrival</h2>
         <p>Online prices are estimates based on your vehicle size and what you tell us when you book. <strong>All prices are subject to change upon arrival</strong> once we see the vehicle. The price can go up for things like:</p>
-        <ul><li>Heavy pet hair, sand, mud or stains</li><li>Mold, smoke, bodily fluids or other biohazards</li><li>A larger vehicle than the size picked</li><li>Paint that needs more correction than expected</li><li>Extra services you ask for on site</li></ul></div>
+        <ul><li>Heavy pet hair, sand, mud or stains</li><li>Mold, smoke, bodily fluids or other biohazards</li><li>A larger vehicle than the size picked</li><li>Paint that needs more correction than expected</li><li>Extra services you ask for on site</li></ul>
+        <p><strong>Repeat visits and more than one car.</strong> Prices for repeat (weekly, every other week or monthly) details may vary from visit to visit. They can go down for regular customers and when you book more than one car. Christopher confirms the price at each visit. Any lower price is up to Crisp Coat and is confirmed when we arrive.</p></div>
       <div><h2>2. You approve the price before we start</h2>
         <p>We tell you the final price at the walkaround. If you approve it, you agree to pay that amount when the job is done. If you don't approve it, no work is done.</p></div>
       <div><h2>3. Payment</h2>
@@ -859,6 +864,7 @@ footer { border-top: 1px solid var(--line); padding-block: 64px 40px; }
 </footer>
 
 <script src="/js/vehicle-picker.js"></script>
+<script src="/js/select.js"></script>
 <script>
 /* ---------- Data: crispcoatdetailing.com/packages and the November Instagram flyer ---------- */
 const PHONE = "(840) 278-3041";
@@ -893,6 +899,7 @@ const SERVICES = [
 ];
 const TOWNS = ["Beaumont", "Calimesa", "Yucaipa", "Redlands", "Banning", "Cherry Valley", "Loma Linda", "Highland", "Grand Terrace", "Moreno Valley", "Somewhere else"];
 const SLOTS = [6, 8, 10, 12, 14];
+const REPEAT_NOTE = "Prices for repeat details may vary from visit to visit. They can go down for regular customers and when you book more than one car. Christopher confirms the price at each visit.";
 const HORIZON = 183; // customers can book about 6 months ahead
 
 const state = { size: "sedan", scope: "full", pkg: "plus", service: "detail", date: null, hour: null, step: 0,
@@ -1313,7 +1320,8 @@ function paneTime() {
       return `<button type="button" class="slot" data-hour="${h}" aria-pressed="${h === state.hour}" ${off ? "disabled" : ""}>${hourLabel(h)}</button>`; }).join("")}</div></div>
     ${state.hour != null ? `<div class="field repeat"><span class="flabel">Make it a regular?</span>
       <div class="seg" role="group" aria-label="Repeat">${REPEATS.map(([w, t]) => `<button type="button" data-repeat="${w}" aria-pressed="${w === state.repeat}">${t}</button>`).join("")}</div>
-      <p>${state.repeat ? `${esc(repeatLabel())}. We'll hold the same start time for you and text before each visit. Text us anytime to skip one or stop.` : "Weekly or every-other-week visits keep it clean without thinking about it."}</p></div>` : ""}` : `<p style="color:var(--dim)">Pick a day to see open start times. We're out 7 days a week.</p>`}
+      <p>${state.repeat ? `${esc(repeatLabel())}. We'll hold the same start time for you and text before each visit. Text us anytime to skip one or stop.` : "Weekly or every-other-week visits keep it clean without thinking about it."}</p>
+      ${state.repeat ? `<p class="fine">${REPEAT_NOTE}</p>` : ""}</div>` : ""}` : `<p style="color:var(--dim)">Pick a day to see open start times. We're out 7 days a week.</p>`}
   <div class="pane-foot"><button type="button" class="btn btn-line" data-back>Back</button><button type="button" class="btn btn-ink" data-next ${stepOk(1) ? "" : "disabled"}>Your details <span class="arr">→</span></button></div>`;
 }
 function paneDetails() {
@@ -1343,7 +1351,7 @@ function paneReview() {
   return `<h3>Look right?</h3>
   <dl class="kv">
     <dt>Service</dt><dd>${esc(serviceLabel())}</dd>
-    <dt>When</dt><dd>${esc(dateLabel(state.date))}, ${hourLabel(state.hour)}${state.repeat ? "<br>" + esc(repeatLabel()) : ""}</dd>
+    <dt>When</dt><dd>${esc(dateLabel(state.date))}, ${hourLabel(state.hour)}${state.repeat ? "<br>" + esc(repeatLabel()) + `<br><small class="fine">${REPEAT_NOTE}</small>` : ""}</dd>
     <dt>Where</dt><dd>${esc(state.address)}, ${esc(state.town)}</dd>
     <dt>Contact</dt><dd>${esc(state.name)} · ${esc(state.phone)}${state.email ? " · " + esc(state.email) : ""}</dd>
     ${state.vehicle ? `<dt>Vehicle</dt><dd>${esc(state.vehicle)}${state.vinfo && VehiclePicker.specLine(state.vinfo.specs) ? `<br><small style="color:var(--mute)">${esc(VehiclePicker.specLine(state.vinfo.specs))}</small>` : ""}</dd>` : ""}
@@ -1441,7 +1449,7 @@ async function send(b) {
   try {
     const r = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       date: state.date, hour: state.hour, service: serviceLabel(), size: state.size, price: total(), name: state.name, phone: state.phone,
-      email: state.email, address: state.address, town: state.town, vehicle: state.vehicle, notes: state.notes, agreed: !!state.agree, terms_version: "2026-11-23", website: state.website || "",
+      email: state.email, address: state.address, town: state.town, vehicle: state.vehicle, notes: state.notes, agreed: !!state.agree, terms_version: "2026-12-09", website: state.website || "",
       pkg: pkgOf(), scope: state.service === "detail" ? state.scope : "full", repeat_weeks: state.repeat || null,
       vehicle_info: state.vinfo && state.vinfo.make ? { year: state.vinfo.year, make: state.vinfo.make, model: state.vinfo.model, trim: state.vinfo.trim, size: state.vinfo.size, specs: state.vinfo.specs } : null }) });
     const res = await r.json().catch(() => ({}));
@@ -1646,6 +1654,18 @@ function route() {
 $("#terms-h").tabIndex = -1;
 addEventListener("hashchange", route); route();
 renderPackages(); renderBooking();
+// Prices set on the staff page (falls back to the ones above)
+const fromPrice = pkg => Math.min(...SIZES.flatMap(z => (pkg === "all" ? PKGS.map(p => p.id) : [pkg]).flatMap(k => PRICES[z.id][k])));
+async function loadPrices() {
+  try {
+    const { prices } = await (await fetch("/api/prices")).json();
+    if (!prices) return;
+    SIZES.forEach(({ id: z }) => PKGS.forEach(({ id: k }) => { const v = prices[z] && prices[z][k]; if (Array.isArray(v) && v.length === 2 && v.every(n => +n >= 0)) PRICES[z][k] = v.map(Number); }));
+    document.querySelectorAll("[data-from]").forEach(el => (el.textContent = money(fromPrice(el.dataset.from))));
+    renderPackages(); if (!state.ref) renderBooking();
+  } catch (e) {}
+}
+loadPrices();
 async function loadSlots() {
   try {
     const { days } = await (await fetch("/api/slots", { cache: "no-store" })).json();

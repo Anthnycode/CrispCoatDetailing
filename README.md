@@ -8,8 +8,10 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
 | `site/index.html` | The public site. Booking reads open times from `/api/slots` and books with `/api/book`. Made from `../index.html` by `make_hosted.py`. |
 | `site/staff.html` + `site/staff/*.js` | Staff login and dashboard at `/staff`: Appointments (+ New appointment, repeat visits), Customers (vehicles + history), Maps (day's route, mileage log, fuel), Inventory (chemicals, per-package usage, cost per job), Analytics (income vs chemicals + fuel, per detail), Availability. |
 | `site/js/vehicle-picker.js` | Year / make / model / trim picker used by the booking form and the staff page. |
+| `site/js/select.js` | Styled dropdown menus on computers (phones keep the native picker). The real `<select>` stays in the page, so forms work unchanged. |
 | `netlify/functions/vehicles.js` | Vehicle data (EPA fueleconomy.gov + NHTSA vPIC, free, no keys), cached at Netlify's edge. |
 | `netlify/functions/geo.js` | Staff-only address lookup (US Census, OpenStreetMap backup) and routing (OSRM). Free, no keys. |
+| `netlify/functions/prices.js` | Public `GET /api/prices`: the package prices set on the staff Prices tab (settings key `prices`). The booking page falls back to its built-in prices. |
 | `netlify/functions/series-topup.js` | Runs daily: keeps repeat bookings on the calendar about 6 months ahead. |
 | `supabase/migrations/` | Database updates to run after `schema.sql`, in date order. |
 | `site/config.js` | Supabase URL + public anon key for the staff page (fill in at go-live). |

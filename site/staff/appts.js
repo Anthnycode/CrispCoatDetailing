@@ -121,7 +121,7 @@ function newAppointment(pre = {}) {
       <div class="field"><label for="na-hour">Start</label><select id="na-hour" data-f="hour">${hours.map(h => `<option value="${h}" ${h === +f.hour ? "selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></div>
       <div class="field"><label for="na-rep">Repeat</label><select id="na-rep" data-f="repeat">${[[0, "Doesn't repeat"], [1, "Every week"], [2, "Every 2 weeks"], [3, "Every 3 weeks"], [4, "Every 4 weeks"]].map(([w, t]) => `<option value="${w}" ${w === +f.repeat ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       ${+f.repeat ? `<div class="field"><label for="na-until">Until (optional)</label><input id="na-until" data-f="until" type="date" value="${esc(f.until)}"></div>
-        <p class="note" style="grid-column:1/-1;margin:0">${esc(repeatSummary())}. Visits are put on the calendar about 6 months ahead and kept topped up. Taken or blocked dates are skipped.</p>` : ""}
+        <p class="note" style="grid-column:1/-1;margin:0">${esc(repeatSummary())}. Visits are put on the calendar about 6 months ahead and kept topped up. Taken or blocked dates are skipped. The customer is told repeat prices may vary and can go down for regulars or more cars, so adjust Charged on each visit as needed.</p>` : ""}
       <div class="field full"><label for="na-notes">Notes</label><textarea id="na-notes" data-f="notes">${esc(f.notes)}</textarea></div>
       <p class="err" id="naErr" style="grid-column:1/-1"></p>
       <div class="drawer-foot" style="grid-column:1/-1"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-lime">Save appointment</button></div>

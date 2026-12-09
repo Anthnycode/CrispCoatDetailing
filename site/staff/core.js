@@ -104,6 +104,7 @@ async function loadAll() {
   DB.bookings = rows(b); DB.weekly = rows(w); DB.blocks = rows(k); DB.customers = rows(c); DB.vehicles = rows(v);
   DB.series = rows(s); DB.products = rows(p); DB.usage = rows(u); DB.miles = rows(m);
   DB.settings = Object.fromEntries(rows(st).map(x => [x.key, x.value]));
+  if (typeof applyPrices === "function") applyPrices(DB.settings.prices);
   DB.ready = !c.error; // false = database update not run yet
   renderAll();
 }

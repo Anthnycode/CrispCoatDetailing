@@ -66,7 +66,7 @@ exports.handler = async (event) => {
     const every = weeks ? (weeks === 1 ? "every week" : `every ${weeks} weeks`) : "";
 
     const when = `${dayLabel(day)} at ${hourLabel(hour)}`, price = quoted == null ? "quote after a quick look" : "$" + quoted;
-    const toCustomer = `Crisp Coat: you're booked! ${row.service}, ${when} at ${address}. Price: ${price}.${every ? ` Repeats ${every}.` : ""} Ref ${ref}. We'll text to confirm. Reply here with any questions.`;
+    const toCustomer = `Crisp Coat: you're booked! ${row.service}, ${when} at ${address}. Price: ${price}.${every ? ` Repeats ${every}; the price may vary by visit and can go down for regulars or extra cars.` : ""} Ref ${ref}. We'll text to confirm. Reply here with any questions.`;
     const toShop = `New booking ${ref}: ${name} ${phone}\n${row.service}${row.vehicle ? " · " + row.vehicle : ""}\n${when}\n${address}${row.town ? ", " + row.town : ""}\n${price}${every ? "\nRepeats " + every : ""}${row.notes ? "\nNotes: " + row.notes : ""}`;
     const owners = (process.env.OWNER_PHONES || "").split(",").map(s => s.trim()).filter(Boolean);
     const sent = await Promise.all([sms(phone, toCustomer), ...owners.map(p => sms(p, toShop))]);
