@@ -914,7 +914,7 @@ const saveDraft = () => { try { const { name, phone, email, address, town, vehic
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 });
-const priceOf = (size, pkg, scope) => { const [e, i] = PRICES[size][pkg]; return scope === "ext" ? e : scope === "int" ? i : e + i; };
+const priceOf = (size, pkg, scope) => { const [e, i, f] = PRICES[size][pkg]; return scope === "ext" ? e : scope === "int" ? i : (f != null ? f : e + i); };
 const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); return (H % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (H < 12 ? "am" : "pm"); };
 const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -1670,7 +1670,7 @@ async function loadPrices() {
   try {
     const { prices } = await (await fetch("/api/prices")).json();
     if (!prices) return;
-    SIZES.forEach(({ id: z }) => PKGS.forEach(({ id: k }) => { const v = prices[z] && prices[z][k]; if (Array.isArray(v) && v.length === 2 && v.every(n => +n >= 0)) PRICES[z][k] = v.map(Number); }));
+    SIZES.forEach(({ id: z }) => PKGS.forEach(({ id: k }) => { const v = prices[z] && prices[z][k]; if (Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every(n => +n >= 0)) PRICES[z][k] = v.map(Number); }));
     document.querySelectorAll("[data-from]").forEach(el => (el.textContent = money(fromPrice(el.dataset.from))));
     renderPackages(); if (!state.ref) renderBooking();
   } catch (e) {}

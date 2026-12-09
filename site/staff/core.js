@@ -24,7 +24,7 @@ const PRICES = { sedan: { mini: [60, 60], plus: [110, 70], premium: [160, 100] }
 const PKG_NAMES = { mini: "Mini", plus: "Plus", premium: "Premium", ceramic: "Ceramic / correction", other: "Other" };
 const SCOPE_NAMES = { full: "Full detail", ext: "Exterior only", int: "Interior only" };
 const OTHER_SERVICES = ["Boat", "RV or trailer", "Fleet", "Motorcycle / powersports", "Other"];
-const priceOf = (size, pkg, scope) => { const p = PRICES[size] && PRICES[size][pkg]; if (!p) return null; return scope === "ext" ? p[0] : scope === "int" ? p[1] : p[0] + p[1]; };
+const priceOf = (size, pkg, scope) => { const p = PRICES[size] && PRICES[size][pkg]; if (!p) return null; return scope === "ext" ? p[0] : scope === "int" ? p[1] : (p[2] != null ? p[2] : p[0] + p[1]); };
 // Older bookings don't have pkg/scope columns filled in: read them from the service text
 const pkgOf = b => b.pkg || (/^(mini|plus|premium)\b/i.test(b.service || "") ? b.service.split(" ")[0].toLowerCase() : /ceramic|correction/i.test(b.service || "") ? "ceramic" : "other");
 const scopeOf = b => b.scope || (/exterior only/i.test(b.service || "") ? "ext" : /interior only/i.test(b.service || "") ? "int" : "full");

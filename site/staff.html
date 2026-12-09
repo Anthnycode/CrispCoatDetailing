@@ -201,13 +201,15 @@ td.pos { color: var(--lime); }
 .pbox h4 { margin: 0 0 8px; font: 800 italic 20px/1 var(--display); text-transform: uppercase; }
 .ptable { width: 100%; }
 .ptable th { text-align: left; font-size: 11px; padding: 4px 6px; }
-.ptable td { padding: 6px; border-bottom: 0; }
+.ptable td { padding: 5px 4px; border-bottom: 0; }
 .ptable td[data-full] { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lime); white-space: nowrap; }
 @media (max-width: 1100px) { .pgrid { grid-template-columns: 1fr; } }
 .money-in { position: relative; }
 .money-in span { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
-.money-in input { width: 100%; min-width: 64px; max-width: 110px; padding: 8px 8px 8px 24px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.money-in input { width: 100%; min-width: 64px; max-width: 96px; padding: 8px 6px 8px 22px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
 .money-in input::-webkit-inner-spin-button, .money-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ptable td .psum { display: block; font-size: 11px; color: var(--dim); margin-top: 3px; white-space: nowrap; }
+.full-in input { border-color: rgba(200,240,49,.45); color: var(--lime); font-weight: 700; }
 .price-foot { margin-top: 16px; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .price-foot .linkbtn { margin: 0; }
 .price-foot .note { margin: 0; }
@@ -357,7 +359,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
     <section id="prices" hidden>
       <div class="bar"><h2>Prices</h2></div>
       <div class="panel">
-        <p class="who" style="margin:0 0 14px">What the booking page shows for each package. Full detail is exterior plus interior. Appointments already booked keep the price they were booked at.</p>
+        <p class="who" style="margin:0 0 14px">What the booking page shows for each package. Appointments already booked keep the price they were booked at.</p>
         <form id="priceForm"></form>
       </div>
     </section>
