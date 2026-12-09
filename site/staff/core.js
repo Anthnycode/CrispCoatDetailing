@@ -183,4 +183,19 @@ async function geoApi(body) {
   if (!r.ok) throw Object.assign(new Error(d.error || "failed"), { status: r.status });
   return d;
 }
+// Text the customer of a booking: kinds = ["booked" | "started" | "finished" | "receipt"]. Returns { ok, results, error }.
+const TEXT_NAMES = { booked: "Booked", started: "Started", finished: "Finished", receipt: "Receipt" };
+async function notify(ref, kinds) {
+  if (window.CC_DEMO) return window.CC_DEMO.notify(ref, kinds);
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch("/api/notify", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: JSON.stringify({ ref, kinds }) });
+    const d = await r.json().catch(() => ({}));
+    return { ok: r.ok && d.ok, results: d.results || {}, error: d.error };
+  } catch (e) { return { ok: false, results: {}, error: "offline" }; }
+}
+const notifyMsg = (res, name) => res.ok ? `Texted ${name}.` :
+  res.error === "texting_off" ? "Texting isn't connected yet, so no text went out." :
+  res.error === "no_phone" ? "This booking has no mobile number, so no text went out." :
+  "Some texts didn't go through: " + Object.entries(res.results || {}).filter(([, v]) => v !== "sent").map(([k, v]) => `${TEXT_NAMES[k] || k} (${v})`).join(", ") + ".";
 const vehicleLabel = v => v ? [v.year, v.make, v.model].filter(Boolean).join(" ") : "";

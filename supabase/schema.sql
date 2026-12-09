@@ -11,7 +11,7 @@ create table if not exists staff (
 create table if not exists bookings (
   ref        text primary key,
   created_at timestamptz not null default now(),
-  status     text not null default 'new' check (status in ('new','confirmed','done','cancelled','no_show')),
+  status     text not null default 'new' check (status in ('new','confirmed','in_progress','done','cancelled','no_show')),
   day        date not null,
   hour       numeric not null check (hour between 0 and 23.5 and hour * 2 = floor(hour * 2)),  -- 6.5 = 6:30
   service    text not null,
@@ -27,7 +27,9 @@ create table if not exists bookings (
   notes      text,
   source     text default 'website',
   terms_version     text,          -- which Terms of Service the customer agreed to
-  terms_accepted_at timestamptz    -- when they ticked the box
+  terms_accepted_at timestamptz,   -- when they ticked the box
+  paid_with  text,               -- how they paid (shown on the receipt text)
+  texts      jsonb not null default '[]'::jsonb  -- texts sent: [{ kind, at, ok, error? }]
 );
 -- one live booking per start time
 create unique index if not exists bookings_one_per_slot on bookings(day, hour) where status <> 'cancelled';
