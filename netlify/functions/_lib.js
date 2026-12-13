@@ -1,5 +1,5 @@
 // Shared helpers for the booking functions. Secrets come from Netlify env vars:
-// SUPABASE_URL, SUPABASE_SERVICE_KEY, TELNYX_API_KEY + TELNYX_FROM (or TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM), OWNER_PHONES, TZ_NAME
+// SUPABASE_URL, SUPABASE_SERVICE_KEY, TEXTBELT_KEY (or TELNYX_API_KEY + TELNYX_FROM, or TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM), OWNER_PHONES, TZ_NAME
 const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
 const TZ = process.env.TZ_NAME || "America/Los_Angeles";
 
@@ -22,7 +22,9 @@ function e164(p) {
 
 // Texts go out through Telnyx (TELNYX_API_KEY + TELNYX_FROM) or Twilio (TWILIO_SID + TWILIO_TOKEN + TWILIO_FROM),
 // whichever is set up in Netlify. With neither, nothing is sent and the result says texting_off.
+// Textbelt (TEXTBELT_KEY) needs no account or number registration: buy a key at textbelt.com and paste it in Netlify.
 const textingProvider = () =>
+  process.env.TEXTBELT_KEY ? "textbelt" :
   process.env.TELNYX_API_KEY && process.env.TELNYX_FROM ? "telnyx" :
   process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_FROM ? "twilio" : null;
 async function sms(to, body) {
@@ -30,6 +32,14 @@ async function sms(to, body) {
   const p = textingProvider();
   if (!p) return { ok: false, error: "texting_off" };
   try {
+    if (p === "textbelt") {
+      const r = await fetch(`${process.env.TEXTBELT_API || "https://textbelt.com"}/text`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: num, message: body, key: process.env.TEXTBELT_KEY }),
+      });
+      const j = await r.json().catch(() => ({}));
+      return j.success ? { ok: true, id: j.textId } : { ok: false, status: r.status, error: j.error || "send_failed" };
+    }
     if (p === "telnyx") {
       const r = await fetch(`${process.env.TELNYX_API || "https://api.telnyx.com"}/v2/messages`, {
         method: "POST",

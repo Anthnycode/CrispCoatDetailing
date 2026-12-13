@@ -33,10 +33,12 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
    - Authentication > Users > Add user, for each staff member (email + password).
    - Table `staff`: add a row per staff email (role `owner` for Anthny).
    - Settings > API: copy the Project URL, the `anon` key (goes in `site/config.js`, it is public by design) and the `service_role` key (secret, goes in Netlify only).
-3. **Texting (Telnyx, cheapest)**: in Telnyx buy a toll-free number (about $1.10/month), create a Messaging Profile and attach the number, then submit Toll-Free Verification (free, a few days). Copy an API key and the number. Twilio still works instead (`TWILIO_*` below) if you'd rather.
+3. **Texting, easiest (Textbelt)**: at https://textbelt.com click "Create API key", pick US, buy a text pack with a card. No account, number or verification. Put the key in Netlify as `TEXTBELT_KEY`. Texts come from Textbelt's shared numbers; links in texts need Textbelt's whitelist (ours have none).
+   **Texting, cheapest per text (Telnyx)**: in Telnyx buy a toll-free number (about $1.10/month), create a Messaging Profile and attach the number, then submit Toll-Free Verification (free, a few days). Copy an API key and the number. Twilio still works instead (`TWILIO_*` below) if you'd rather.
 4. **Netlify** (free): import the GitHub repo. Site settings > Environment variables:
    - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
-   - `TELNYX_API_KEY`, `TELNYX_FROM` (the Telnyx number, like +18885550000), optional `TELNYX_PROFILE_ID`
+   - `TEXTBELT_KEY` (Textbelt; used first when set)
+   - or `TELNYX_API_KEY`, `TELNYX_FROM` (the Telnyx number, like +18885550000), optional `TELNYX_PROFILE_ID`
    - or `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` for Twilio. Telnyx wins when both are set.
    - `OWNER_PHONES` (the phone(s) that get a text for every booking, comma separated)
    - `TZ_NAME` = `America/Los_Angeles`
