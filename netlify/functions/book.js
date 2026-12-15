@@ -1,5 +1,5 @@
 // POST /api/book  -> saves the booking, then texts the customer and the shop.
-const { sb, sms, e164, nowLocal, hourLabel, dayLabel, json, bookingGap } = require("./_lib");
+const { push, sb, sms, e164, nowLocal, hourLabel, dayLabel, json, bookingGap } = require("./_lib");
 const { TEXTS, logText } = require("./_texts");
 
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -77,10 +77,12 @@ exports.handler = async (event) => {
     // One at a time: some text services refuse several sends from one key at the same moment
     const sent = [await sms(phone, toCustomer)];
     for (const p of owners) sent.push(await sms(p, toShop));
+    const pushed = await push(`New booking: ${name}`, toShop.replace(/^New booking [^:]+: /, ""), "https://crispcoatdetailing.com/staff");
     if (sent[0].error !== "texting_off") {
       await logText(ref, "booked", sent[0]);
       for (const r of sent.slice(1)) await logText(ref, "owner", r);
     }
-    return json(200, { ok: true, ref, texted: sent[0].ok, owner_texted: sent.slice(1).every(r => r.ok), repeats_booked: res.repeats_booked || 0, repeats_skipped: res.repeats_skipped || [] });
+    if (pushed.error !== "push_off") await logText(ref, "push", pushed);
+    return json(200, { ok: true, ref, texted: sent[0].ok, owner_texted: sent.slice(1).every(r => r.ok), pushed: pushed.ok, repeats_booked: res.repeats_booked || 0, repeats_skipped: res.repeats_skipped || [] });
   } catch (e) { return json(500, { error: "server" }); }
 };

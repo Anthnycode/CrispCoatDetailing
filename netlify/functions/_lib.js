@@ -80,6 +80,20 @@ function nowLocal() {
   return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour % 24 + (+p.minute || 0) / 60 };
 }
 // Hours a booking holds the calendar (staff set it on the Availability tab). Default 2.
+// Phone push alerts for the shop through ntfy (free app, no account): the topic is in settings "alerts" { ntfy_topic }
+// or env NTFY_TOPIC. Works even when a phone company filters texts from shared numbers.
+async function push(title, body, click) {
+  let topic = process.env.NTFY_TOPIC || "";
+  if (!topic) { try { const [r] = await sb("settings?select=value&key=eq.alerts"); topic = (r && r.value && r.value.ntfy_topic) || ""; } catch (e) {} }
+  if (!/^[\w-]{6,64}$/.test(topic)) return { ok: false, error: "push_off" };
+  try {
+    const r = await fetch(`${process.env.NTFY_API || "https://ntfy.sh"}/${topic}`, {
+      method: "POST", body,
+      headers: { Title: title, Priority: "high", Tags: "car", ...(click ? { Click: click } : {}) },
+    });
+    return r.ok ? { ok: true } : { ok: false, status: r.status, error: "push_failed" };
+  } catch (e) { return { ok: false, error: "push_failed" }; }
+}
 async function bookingGap() {
   try { const [r] = await sb("settings?select=value&key=eq.booking"); const g = r && +r.value.gap; return g >= 0.5 && g <= 8 ? g : 2; }
   catch (e) { return 2; }
@@ -88,4 +102,4 @@ const hourLabel = h => { const H = Math.floor(h), m = Math.round((h - H) * 60); 
 const dayLabel = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const json = (status, data) => ({ statusCode: status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(data) });
 
-module.exports = { bookingGap, textingProvider, sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };
+module.exports = { push, bookingGap, textingProvider, sb, sms, e164, nowLocal, hourLabel, dayLabel, json, staffFromEvent };
