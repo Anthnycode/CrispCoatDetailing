@@ -65,7 +65,7 @@
   // one mileage log per work day
   [...new Set(T.bookings.map(b => b.day))].forEach(d => { const mi = 20 + (+d.slice(-2) % 17); T.mileage_log.push({ id: seq++, created_at: now(), day: d, miles: mi, mpg: 18, fuel_price: 4.75, fuel_cost: +(mi / 18 * 4.75).toFixed(2), legs: {}, source: "route", notes: "Route" }); });
   // today and coming up
-  addBooking(2, day(0), 8, SV[0], "confirmed"); addBooking(4, day(0), 10, SV[1], "confirmed"); addBooking(1, day(0), 14, ["Premium · Exterior only", "premium", "ext"], "new");
+  addBooking(2, day(0), 8, SV[0], "in_progress", { texts: [{ kind: "booked", at: now(), ok: true }, { kind: "started", at: now(), ok: true }] }); addBooking(4, day(0), 10, SV[1], "confirmed"); addBooking(1, day(0), 14, ["Premium · Exterior only", "premium", "ext"], "new");
   addBooking(3, day(1), 10, SV[0], "new"); addBooking(6, day(2), 8, ["Ceramic / correction", "ceramic", "full"], "new", { quoted: 595 });
   addBooking(4, day(4), 12, SV[2], "confirmed");
   // a customer on an every-other-week repeat
@@ -244,7 +244,15 @@
     return [0, ...best];
   }
 
-  window.CC_DEMO = { client, geo };
+  // Texts: pretend they all went out, and record them on the booking like the real text function does
+  async function notify(ref, kinds) {
+    const b = T.bookings.find(x => x.ref === ref);
+    if (!b) return { ok: false, error: "not_found", results: {} };
+    if (!b.phone) return { ok: false, error: "no_phone", results: {} };
+    b.texts = (b.texts || []).concat(kinds.map(k => ({ kind: k, at: now(), ok: true })));
+    return { ok: true, results: Object.fromEntries(kinds.map(k => [k, "sent"])) };
+  }
+  window.CC_DEMO = { client, geo, notify };
   document.addEventListener("DOMContentLoaded", () => {
     document.body.insertAdjacentHTML("afterbegin", `<div style="background:#c8f031;color:#0b1002;font-weight:700;text-align:center;padding:8px 12px;font-size:14px">Demo with made-up sample data. Nothing you do here is saved, and real customers never see it. Reload to start over.</div>`);
   });

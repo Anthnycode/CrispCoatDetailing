@@ -47,7 +47,7 @@ RENDER.analytics = function () {
       <td class="num">${money(j.inc)}</td><td class="num">${money2(j.chem)}</td><td class="num">${money2(j.fu)}</td><td class="num ${j.profit >= 0 ? "pos" : "neg"}">${money(j.profit)}</td></tr>`).join("")
     : `<tr><td colspan="7" class="muted">No finished jobs in this ${anRange}. Mark appointments done to count them.</td></tr>`;
   const by = {};
-  sel.js.forEach(j => { const k = pkgOf(j.b) === "other" ? j.b.service.split(" · ")[0] : PKG_NAMES[pkgOf(j.b)]; const o = by[k] = by[k] || { n: 0, inc: 0, cost: 0 }; o.n++; o.inc += j.inc; o.cost += j.chem + j.fu; });
+  sel.js.forEach(j => { const k = pkgOf(j.b) === "other" ? j.b.service.split(" · ")[0] : pkgName(pkgOf(j.b)); const o = by[k] = by[k] || { n: 0, inc: 0, cost: 0 }; o.n++; o.inc += j.inc; o.cost += j.chem + j.fu; });
   const rowsP = Object.entries(by).sort((a, b) => b[1].inc - a[1].inc);
   $("#anPkg").innerHTML = rowsP.length ? rowsP.map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num">${o.n}</td><td class="num">${money(o.inc)}</td><td class="num">${money2(o.cost / o.n)}</td><td class="num ${o.inc - o.cost >= 0 ? "pos" : "neg"}">${money((o.inc - o.cost) / o.n)}</td></tr>`).join("")
     : `<tr><td colspan="5" class="muted">Nothing yet.</td></tr>`;
@@ -99,7 +99,9 @@ function renderPies(sel) {
   ], [money(sel.inc), "income"]);
   const by = {};
   sel.js.forEach(j => { const k = pkgOf(j.b); by[k] = (by[k] || 0) + j.inc; });
-  const colors = { premium: "var(--lime)", plus: "#eef2ef", mini: "#7fa7c9", ceramic: "var(--warn)", other: "#69736e" };
+  const PAL = ["var(--lime)", "#eef2ef", "#7fa7c9", "#b48ee0", "#5fc9b5", "#e889b3"];
+  const order = [...PACKAGES.map(p => p.id).reverse(), ...Object.keys(by).filter(k => !PACKAGES.some(p => p.id === k) && k !== "ceramic" && k !== "other"), "ceramic", "other"];
+  const colors = Object.fromEntries(order.map((k, i) => [k, k === "ceramic" ? "var(--warn)" : k === "other" ? "#69736e" : PAL[i % PAL.length]]));
   $("#anPie2H").textContent = "Income by package · " + sel.title;
-  donut($("#anPie2"), ["premium", "plus", "mini", "ceramic", "other"].filter(k => by[k]).map(k => ({ name: PKG_NAMES[k], v: by[k], color: colors[k] })), [String(sel.js.length), sel.js.length === 1 ? "job" : "jobs"]);
+  donut($("#anPie2"), order.filter(k => by[k]).map(k => ({ name: pkgName(k), v: by[k], color: colors[k] })), [String(sel.js.length), sel.js.length === 1 ? "job" : "jobs"]);
 }

@@ -1,5 +1,6 @@
 // POST /api/book  -> saves the booking, then texts the customer and the shop.
 const { sb, sms, e164, nowLocal, hourLabel, dayLabel, json, bookingGap } = require("./_lib");
+const { TEXTS, logText } = require("./_texts");
 
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 
@@ -46,7 +47,7 @@ exports.handler = async (event) => {
     const job = {
       day, hour, name, phone: e164(phone), address,
       service: clip(b.service, 120) || "Detail", size: pick(b.size, ["sedan", "mid", "suv"]), quoted,
-      pkg: pick(b.pkg, ["mini", "plus", "premium", "ceramic", "other"]), scope: pick(b.scope, ["full", "ext", "int"]),
+      pkg: /^[a-z0-9_-]{1,24}$/i.test(String(b.pkg || "")) ? String(b.pkg) : null, scope: pick(b.scope, ["full", "ext", "int"]),
       email: clip(b.email, 120) || null, town: clip(b.town, 60), vehicle: clip(b.vehicle, 80) || null, notes: clip(b.notes, 600) || null,
       terms_version: clip(b.terms_version, 20) || null, status: "new", source: "website",
       ...(vehicle ? { vehicle } : {}), ...(weeks ? { repeat_weeks: weeks, repeat_until: until } : {}),
@@ -70,10 +71,11 @@ exports.handler = async (event) => {
     const every = weeks ? (weeks === 1 ? "every week" : `every ${weeks} weeks`) : "";
 
     const when = `${dayLabel(day)} at ${hourLabel(hour)}`, price = quoted == null ? "quote after a quick look" : "$" + quoted;
-    const toCustomer = `Crisp Coat: you're booked! ${row.service}, ${when} at ${address}. Price: ${price}.${every ? ` Repeats ${every}; the price may vary by visit and can go down for regulars or extra cars.` : ""} Ref ${ref}. We'll text to confirm. Reply here with any questions.`;
+    const toCustomer = TEXTS.booked({ ref, day, hour, service: row.service, address, town: job.town, quoted }, { every });
     const toShop = `New booking ${ref}: ${name} ${phone}\n${row.service}${row.vehicle ? " · " + row.vehicle : ""}\n${when}\n${address}${row.town ? ", " + row.town : ""}\n${price}${every ? "\nRepeats " + every : ""}${row.notes ? "\nNotes: " + row.notes : ""}`;
     const owners = (process.env.OWNER_PHONES || "").split(",").map(s => s.trim()).filter(Boolean);
     const sent = await Promise.all([sms(phone, toCustomer), ...owners.map(p => sms(p, toShop))]);
+    if (sent[0].error !== "texting_off") await logText(ref, "booked", sent[0]);
     return json(200, { ok: true, ref, texted: sent[0].ok, repeats_booked: res.repeats_booked || 0, repeats_skipped: res.repeats_skipped || [] });
   } catch (e) { return json(500, { error: "server" }); }
 };
