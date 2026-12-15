@@ -9,7 +9,7 @@ const vehicleOf = b => b.vehicle || "vehicle";
 const TEXTS = {
   // Sent when a booking is made (website or staff page)
   booked: (b, x = {}) => `${SHOP}: you're booked! ${b.service}, ${dayLabel(b.day)} at ${hourLabel(+b.hour)}, ${b.address}${b.town ? ", " + b.town : ""}. ` +
-    `${b.quoted == null ? "We'll text you a price." : "Price: " + money(b.quoted) + "."}${x.every ? ` Repeats ${x.every}; repeat prices may vary.` : ""} Ref ${b.ref}. Reply STOP to opt out.`,
+    `${b.quoted == null ? "We'll text you a price." : "Price: " + money(b.quoted) + "."}${x.every ? ` Repeats ${x.every}; repeat prices may vary.` : ""} By booking, you confirm you have read and agree to our Terms of Service. Ref ${b.ref}. Reply STOP to opt out.`,
   started: b => `${SHOP}: we've started on your ${vehicleOf(b)}. We'll text you as soon as it's done.`,
   finished: b => `${SHOP}: your ${vehicleOf(b)} is done and ready! Thanks for choosing Crisp Coat. Your receipt is next.`,
   receipt: b => {
