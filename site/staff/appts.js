@@ -10,7 +10,7 @@ function seriesText(sid) {
 function textLine(b) {
   const t = Array.isArray(b.texts) ? b.texts : []; if (!t.length) return "";
   const last = {}; t.forEach(x => (last[x.kind] = x));
-  return `<p class="texts">Texts: ${Object.keys(TEXT_NAMES).filter(k => last[k]).map(k => `<span class="${last[k].ok ? "ok" : "bad"}" title="${esc(new Date(last[k].at).toLocaleString())}">${TEXT_NAMES[k]} ${last[k].ok ? "✓" : "✕"}</span>`).join(" ")}</p>`;
+  return `<p class="texts">Texts: ${Object.keys(TEXT_NAMES).filter(k => last[k]).map(k => `<span class="${last[k].ok ? "ok" : "bad"}" title="${esc(new Date(last[k].at).toLocaleString() + (last[k].error ? " · " + last[k].error : ""))}">${TEXT_NAMES[k]} ${last[k].ok ? "✓" : "✕"}</span>`).join(" ")}</p>`;
 }
 function flash(cardEl, msg, bad) {
   const p = document.createElement("p"); p.className = "note " + (bad ? "warn" : "lime"); p.textContent = msg; p.style.gridColumn = "1/-1";
