@@ -74,8 +74,13 @@ exports.handler = async (event) => {
     const toCustomer = TEXTS.booked({ ref, day, hour, service: row.service, address, town: job.town, quoted }, { every });
     const toShop = `New booking ${ref}: ${name} ${phone}\n${row.service}${row.vehicle ? " · " + row.vehicle : ""}\n${when}\n${address}${row.town ? ", " + row.town : ""}\n${price}${every ? "\nRepeats " + every : ""}${row.notes ? "\nNotes: " + row.notes : ""}`;
     const owners = (process.env.OWNER_PHONES || "").split(",").map(s => s.trim()).filter(Boolean);
-    const sent = await Promise.all([sms(phone, toCustomer), ...owners.map(p => sms(p, toShop))]);
-    if (sent[0].error !== "texting_off") await logText(ref, "booked", sent[0]);
-    return json(200, { ok: true, ref, texted: sent[0].ok, repeats_booked: res.repeats_booked || 0, repeats_skipped: res.repeats_skipped || [] });
+    // One at a time: some text services refuse several sends from one key at the same moment
+    const sent = [await sms(phone, toCustomer)];
+    for (const p of owners) sent.push(await sms(p, toShop));
+    if (sent[0].error !== "texting_off") {
+      await logText(ref, "booked", sent[0]);
+      for (const r of sent.slice(1)) await logText(ref, "owner", r);
+    }
+    return json(200, { ok: true, ref, texted: sent[0].ok, owner_texted: sent.slice(1).every(r => r.ok), repeats_booked: res.repeats_booked || 0, repeats_skipped: res.repeats_skipped || [] });
   } catch (e) { return json(500, { error: "server" }); }
 };
