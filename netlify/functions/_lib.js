@@ -83,13 +83,15 @@ function nowLocal() {
 // Phone push alerts for the shop through ntfy (free app, no account): the topic is in settings "alerts" { ntfy_topic }
 // or env NTFY_TOPIC. Works even when a phone company filters texts from shared numbers.
 async function push(title, body, click) {
-  let topic = process.env.NTFY_TOPIC || "";
-  if (!topic) { try { const [r] = await sb("settings?select=value&key=eq.alerts"); topic = (r && r.value && r.value.ntfy_topic) || ""; } catch (e) {} }
+  // Settings "alerts" = { ntfy_topic, email }. email (optional) makes ntfy also send each alert by email.
+  let topic = process.env.NTFY_TOPIC || "", email = process.env.ALERT_EMAIL || "";
+  try { const [r] = await sb("settings?select=value&key=eq.alerts"); const v = (r && r.value) || {}; topic = topic || v.ntfy_topic || ""; email = email || v.email || ""; } catch (e) {}
+  if (!/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/i.test(email)) email = "";
   if (!/^[\w-]{6,64}$/.test(topic)) return { ok: false, error: "push_off" };
   try {
     const r = await fetch(`${process.env.NTFY_API || "https://ntfy.sh"}/${topic}`, {
       method: "POST", body,
-      headers: { Title: title, Priority: "high", Tags: "car", ...(click ? { Click: click } : {}) },
+      headers: { Title: title, Priority: "high", Tags: "car", ...(click ? { Click: click } : {}), ...(email ? { Email: email } : {}) },
     });
     return r.ok ? { ok: true } : { ok: false, status: r.status, error: "push_failed" };
   } catch (e) { return { ok: false, error: "push_failed" }; }
