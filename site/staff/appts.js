@@ -12,21 +12,39 @@ function textLine(b) {
   const last = {}; t.forEach(x => (last[x.kind] = x));
   return `<p class="texts">Texts: ${Object.keys(TEXT_NAMES).filter(k => last[k]).map(k => `<span class="${last[k].ok ? "ok" : "bad"}" title="${esc(new Date(last[k].at).toLocaleString() + (last[k].error ? " · " + last[k].error : ""))}">${TEXT_NAMES[k]} ${last[k].ok ? "✓" : "✕"}</span>`).join(" ")}</p>`;
 }
+// Everything booked for the same customer on the same day (one card per vehicle), in start-time order
+const sameVisit = b => DB.bookings.filter(x => x.day === b.day && x.status !== "cancelled" && (b.customer_id ? x.customer_id === b.customer_id : x.ref === b.ref || (!x.customer_id && b.phone && x.phone === b.phone))).sort((a, c) => a.hour - c.hour);
+// The appointment list, with a customer's vehicles for the day boxed together under one heading
+function cardList(list) {
+  const seen = new Set();
+  return list.map(b => {
+    if (seen.has(b.ref)) return "";
+    const all = b.status === "cancelled" ? [b] : sameVisit(b);
+    if (all.length < 2) return card(b);
+    const here = all.filter(x => list.includes(x)); here.forEach(x => seen.add(x.ref));
+    const elsewhere = all.length - here.length, quote = all.some(x => x.amount == null && x.quoted == null);
+    return `<section class="visit" aria-label="${esc(b.name)}, ${all.length} vehicles">
+      <div class="visit-top"><b>${esc(b.name)}</b><span class="pill cars">${all.length} vehicles</span><span class="muted">${esc(dayLabel(b.day))} · ${money(all.reduce((s, x) => s + value(x), 0))}${quote ? " + quote" : ""}${elsewhere ? ` · ${elsewhere} more under ${apptRange === "past" ? "Upcoming" : "Past"}` : ""}</span><span class="spacer"></span>
+        ${b.day >= todayKey() ? `<button type="button" class="btn btn-sm" data-add-car="${esc(b.ref)}">+ Add vehicle</button>` : ""}</div>
+      ${here.map(x => card(x, `Vehicle ${all.indexOf(x) + 1} of ${all.length}`)).join("")}</section>`;
+  }).join("");
+}
 function flash(cardEl, msg, bad) {
   const p = document.createElement("p"); p.className = "note " + (bad ? "warn" : "lime"); p.textContent = msg; p.style.gridColumn = "1/-1";
   cardEl.appendChild(p); setTimeout(() => p.remove(), 9000);
 }
-function card(b) {
+function card(b, nth = "") {
   const tel = telOf(b.phone), v = b.vehicle_id && DB.vehicles.find(x => x.id === b.vehicle_id);
   const specs = v && window.VehiclePicker ? VehiclePicker.specLine(v.specs) : "";
   const done = b.status === "done", chem = done ? chemCost(b.ref) : 0;
   const s = b.series_id && DB.series.find(x => x.id === b.series_id);
   return `<article class="card ${b.status === "new" ? "new" : ""}" data-ref="${esc(b.ref)}">
-    <div class="when"><b>${hourLabel(b.hour)}</b><small>${esc(dayLabel(b.day))}</small></div>
+    <div class="when"><b>${hourLabel(b.hour)}</b><small>${esc(dayLabel(b.day))}</small>${nth ? `<small class="nth">${nth}</small>` : ""}</div>
     <div>
+      ${b.vehicle ? `<p class="car-line">${esc(b.vehicle)}</p>` : ""}
       <h3>${b.customer_id ? `<a href="#" data-open-cust="${esc(b.customer_id)}">${esc(b.name)}</a>` : esc(b.name)} · ${esc(b.service)} <span class="pill ${esc(b.status)}">${esc(b.status.replace("_", " "))}</span>${s ? ` <span class="pill repeat">${esc(seriesText(s.id))}</span>` : ""}</h3>
       <p><a href="tel:${esc(tel)}">${esc(fmtPhone(b.phone))}</a> · <a href="sms:${esc(tel)}">Text</a>${b.email ? " · " + esc(b.email) : ""}</p>
-      <p>${esc(b.address)}${b.town ? ", " + esc(b.town) : ""}${b.vehicle ? " · " + esc(b.vehicle) : ""}</p>
+      <p>${esc(b.address)}${b.town ? ", " + esc(b.town) : ""}</p>
       ${specs ? `<p class="dim">${esc(specs)}</p>` : ""}
       <p>Quoted ${b.quoted == null ? "(needs a quote)" : money(b.quoted)} · Ref ${esc(b.ref)}${b.terms_accepted_at ? " · Agreed to terms" : ""}${done && chem ? ` · Chemicals ${money2(chem)}` : ""}</p>
       ${b.notes ? `<p>“${esc(b.notes)}”</p>` : ""}
@@ -39,6 +57,7 @@ function card(b) {
       ${b.status === "done" ? `<button class="btn btn-sm" data-receipt>Text receipt</button>` : ""}
       ${b.status !== "cancelled" ? `<button class="btn btn-sm" data-set="cancelled">Cancel &amp; free time</button>` : `<button class="btn btn-sm" data-set="new">Restore</button>`}
       ${s && s.active ? `<button class="btn btn-sm" data-end-series="${esc(s.id)}" data-day="${esc(b.day)}">Stop repeating</button>` : ""}
+      ${!nth && b.day >= todayKey() && b.status !== "cancelled" ? `<button class="btn btn-sm" data-add-car="${esc(b.ref)}">+ Add vehicle</button>` : ""}
       <label>Charged ($)<input type="number" min="0" step="1" inputmode="numeric" data-amount value="${b.amount ?? ""}" placeholder="${b.quoted ?? ""}"></label>
     </div>
   </article>`;
@@ -59,13 +78,18 @@ RENDER.appts = function renderAppts() {
   // Repeat visits fill the calendar months ahead: Upcoming shows the next two weeks, with a button for more
   let more = 0;
   if (apptRange === "upcoming") { const end = addDays(t, apptDays); more = list.filter(b => b.day > end).length; list = list.filter(b => b.day <= end); }
-  $("#apptList").innerHTML = (list.length ? list.slice(0, 400).map(card).join("") : `<div class="empty">Nothing ${apptRange === "upcoming" ? "in the next " + apptDays + " days" : "here yet"}.</div>`) +
+  $("#apptList").innerHTML = (list.length ? cardList(list.slice(0, 400)) : `<div class="empty">Nothing ${apptRange === "upcoming" ? "in the next " + apptDays + " days" : "here yet"}.</div>`) +
     (more ? `<button class="btn" data-more-appts>Show the next 30 days (${more} more booked later)</button>` : "");
 };
 segPick("#apptRange", r => { apptRange = r; RENDER.appts(); });
 
 document.querySelector("main").addEventListener("click", async e => {
   if (e.target.closest("[data-more-appts]")) { apptDays += 30; return RENDER.appts(); }
+  const ac = e.target.closest("[data-add-car]");
+  if (ac) {
+    const b = DB.bookings.find(x => x.ref === ac.dataset.addCar);
+    return newAppointment({ customer_id: b.customer_id, name: b.name, phone: b.phone || "", email: b.email || "", address: b.address || "", town: b.town || "", day: b.day, adding: true });
+  }
   const oc = e.target.closest("[data-open-cust]");
   if (oc) { e.preventDefault(); return openCustomer(oc.dataset.openCust); }
   const es = e.target.closest("[data-end-series]");
@@ -128,14 +152,23 @@ function newAppointment(pre = {}) {
   const refreshPrice = c => { if (!c.priceTouched) { const a = autoPrice(c); c.price = a == null ? "" : a; } };
   // Start times nobody picked by hand follow the vehicle before them
   const flowHours = () => f.cars.forEach((c, i) => { if (i && !c.hourTouched) c.hour = Math.min(19.5, +f.cars[i - 1].hour + gap); });
+  // What this customer already has on the picked day
+  const booked = () => f.customer_id && f.day ? sameVisit({ customer_id: f.customer_id, day: f.day }) : f.adding ? sameVisit({ phone: f.phone, day: f.day }) : [];
+  // First start time after the customer's last vehicle that day that nobody else has
+  function nextHour() {
+    const taken = DB.bookings.filter(b => b.day === f.day && b.status !== "cancelled").map(b => b.hour), last = booked().pop();
+    let h = last ? Math.min(19.5, last.hour + gap) : 8;
+    while (last && taken.includes(h) && h < 19.5) h += 0.5;
+    return h;
+  }
   // A saved vehicle that isn't on this appointment yet (newest first), or a blank one
   function pickVehicle(c) {
-    const used = f.cars.filter(x => x !== c).map(x => x.vehicle_id), free = cv().filter(v => !used.includes(v.id));
+    const used = [...f.cars.filter(x => x !== c), ...booked()].map(x => x.vehicle_id), free = cv().filter(v => !used.includes(v.id));
     Object.assign(c, { vehicle_id: free.length ? free[free.length - 1].id : null, vinfo: null, newVehicle: !free.length });
     if (vSize(c)) c.size = vSize(c);
   }
   function addCar() {
-    const c = { vehicle_id: null, vinfo: null, newVehicle: false, pkg: first.id, addons: [], other: OTHER_SERVICES[0], size: "sedan", price: "", priceTouched: false, hour: 8, hourTouched: false };
+    const c = { vehicle_id: null, vinfo: null, newVehicle: false, pkg: first.id, addons: [], other: OTHER_SERVICES[0], size: "sedan", price: "", priceTouched: false, hour: f.cars.length ? 8 : nextHour(), hourTouched: false };
     f.cars.push(c); pickVehicle(c); flowHours();
   }
   function setCustomer(c) { Object.assign(f, { customer_id: c.id, name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "", town: c.town || "" }); }
@@ -179,6 +212,7 @@ function newAppointment(pre = {}) {
       <div class="field"><label for="na-rep">Repeat</label><select id="na-rep" data-f="repeat">${[[0, "Doesn't repeat"], [1, "Every week"], [2, "Every 2 weeks"], [3, "Every 3 weeks"], [4, "Every 4 weeks"]].map(([w, t]) => `<option value="${w}" ${w === +f.repeat ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       ${+f.repeat ? `<div class="field"><label for="na-until">Until (optional)</label><input id="na-until" data-f="until" type="date" value="${esc(f.until)}"></div>
         <p class="note" style="grid-column:1/-1;margin:0">${esc(repeatSummary())}. Visits are put on the calendar about 6 months ahead and kept topped up. Taken or blocked dates are skipped. The customer is told repeat prices may vary and can go down for regulars or more cars, so adjust Charged on each visit as needed.</p>` : ""}
+      ${booked().length ? `<p class="note lime" style="grid-column:1/-1;margin:0">Already booked that day: ${booked().map(b => `${esc(b.vehicle || b.service)} at ${hourLabel(b.hour)}`).join(", ")}. This adds to it.</p>` : ""}
       ${f.cars.map(carBlock).join("")}
       <div class="row" style="grid-column:1/-1">${f.cars.length < MAX_CARS ? `<button type="button" class="btn" data-c-new>+ Add another vehicle</button>` : ""}${f.cars.length > 1 ? `<b id="naSum">${sumText()}</b>` : ""}</div>
       <div class="field full"><label for="na-notes">Notes</label><textarea id="na-notes" data-f="notes">${esc(f.notes)}</textarea></div>
@@ -190,7 +224,7 @@ function newAppointment(pre = {}) {
   // Re-renders keep the drawer where it was scrolled to
   function render() {
     const box = $("#naBox"), at = drawer.box.scrollTop;
-    if (box) box.innerHTML = html(); else openDrawer("New appointment", `<div id="naBox">${html()}</div>`);
+    if (box) box.innerHTML = html(); else openDrawer(f.adding ? "Add a vehicle" : "New appointment", `<div id="naBox">${html()}</div>`);
     f.cars.forEach((c, i) => {
       const el = $("#na-vp-" + i); if (!el) return;
       VehiclePicker.mount(el, { value: c.vinfo, vin: true, prefix: "na" + i, onChange: v => {
@@ -213,7 +247,7 @@ function newAppointment(pre = {}) {
     form.addEventListener("change", e => {
       const d = e.target.dataset;
       if (e.target.id === "na-text") f.textBooked = e.target.checked;
-      if (d.f === "repeat" || (d.f === "day" && +f.repeat && f.day)) return render();
+      if (d.f === "repeat" || (d.f === "day" && f.day)) return render();
       if (d.c) {
         const [i, k] = d.c.split("|"), c = f.cars[i];
         if (k === "pkg") { c.priceTouched = false; return render(); }
@@ -267,8 +301,8 @@ function newAppointment(pre = {}) {
         customer_id: f.customer_id, name: f.name.trim(), phone, email: f.email.trim() || null, address: f.address.trim(), town: f.town.trim(),
         day: f.day, hour: +c.hour, service: c.pkg === "other" ? c.other : Catalog.service(CATALOG, c.pkg, c.addons), size: c.size, pkg: c.pkg, scope: c.pkg === "other" ? "full" : sideOf(c.pkg),
         quoted: c.price === "" ? null : Math.round(+c.price), notes: f.notes.trim() || null, status: "confirmed", source: "staff",
-        // a picked/saved vehicle goes in as an object; a typed-in one as plain text
-        vehicle: c.vehicle_id ? { id: c.vehicle_id } : v && v.make ? { year: v.year, make: v.make, model: v.model, trim: v.trim, size: v.size, specs: v.specs || {}, vin: v.vin } : v && v.label ? v.label.slice(0, 80) : null,
+        // a new vehicle, also a typed-in one, is saved to the customer for next time
+        vehicle: c.vehicle_id ? { id: c.vehicle_id } : v && v.make ? { year: v.year, make: v.make, model: v.model, trim: v.trim, size: v.size, specs: v.specs || {}, vin: v.vin } : v && v.label ? { make: v.label.slice(0, 60), size: c.size, specs: {} } : null,
         ...(+f.repeat ? { repeat_weeks: +f.repeat, repeat_until: f.until || null } : {}),
       } });
       if (error) {

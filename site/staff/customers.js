@@ -23,7 +23,7 @@ RENDER.customers = function () {
   $("#custList").innerHTML = list.length ? list.map(c => {
     const s = custStats(c), vs = vehOf(c.id);
     return `<button type="button" class="cust" data-open-cust="${esc(c.id)}">
-      <span><b>${esc(c.name)}</b><small> · ${esc(c.phone ? fmtPhone(c.phone) : "no phone")}${c.town ? " · " + esc(c.town) : ""}</small></span>
+      <span><b>${esc(c.name)}</b><small> · ${esc(c.phone ? fmtPhone(c.phone) : "no phone")}${c.town ? " · " + esc(c.town) : ""}</small>${vs.length > 1 ? ` <span class="pill cars">${vs.length} vehicles</span>` : ""}</span>
       <span class="num"><b>${money(s.spent)}</b></span>
       <small>${vs.length ? vs.map(vehicleLabel).filter(Boolean).map(esc).join(", ") : "No vehicle saved"}</small>
       <small class="num">${s.done.length} visit${s.done.length === 1 ? "" : "s"}${s.next ? " · next " + esc(dayLabel(s.next.day)) : s.last ? " · last " + esc(dayLabel(s.last)) : ""}</small>
@@ -50,7 +50,7 @@ function openCustomer(id) {
       ${c.notes ? `<p style="margin:8px 0 0">“${esc(c.notes)}”</p>` : ""}
       <div class="row" style="margin-top:12px"><button class="btn btn-sm btn-lime" data-c-book>New appointment</button><button class="btn btn-sm" data-c-edit>Edit details</button></div>
     </div>
-    <div class="row" style="margin:6px 0 10px"><h3 style="font-size:24px">Vehicles</h3><span class="spacer"></span><button class="btn btn-sm" data-c-addveh>Add vehicle</button></div>
+    <div class="row" style="margin:6px 0 10px"><h3 style="font-size:24px">Vehicles${vs.length ? ` (${vs.length})` : ""}</h3><span class="spacer"></span><button class="btn btn-sm" data-c-addveh>+ Add vehicle</button></div>
     <div class="list">${vs.length ? vs.map(v => `<div class="vcard"><div class="row"><b>${esc(vehicleLabel(v) || "Vehicle")}</b><span class="spacer"></span>${v.size ? `<span class="chip">${esc(SIZES.find(z => z.id === v.size).name)}</span>` : ""}<button class="btn btn-sm" data-v-edit="${esc(v.id)}">Edit</button></div>
       ${VehiclePicker.specLine(v.specs) ? `<small>${esc(VehiclePicker.specLine(v.specs))}</small>` : ""}
       ${[v.color, v.plate && "Plate " + v.plate, v.vin && "VIN " + v.vin].filter(Boolean).length ? `<small>${esc([v.color, v.plate && "Plate " + v.plate, v.vin && "VIN " + v.vin].filter(Boolean).join(" · "))}</small>` : ""}

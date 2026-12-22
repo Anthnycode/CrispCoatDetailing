@@ -69,6 +69,11 @@
   addBooking(2, day(0), 8, SV[0], "in_progress", { texts: [{ kind: "booked", at: now(), ok: true }, { kind: "started", at: now(), ok: true }] }); addBooking(4, day(0), 10, SV[1], "confirmed"); addBooking(1, day(0), 14, sv("enhancement"), "new");
   addBooking(3, day(1), 10, SV[0], "new"); addBooking(6, day(2), 8, sv("correction-1", ["ceramic-3"]), "new");
   addBooking(4, day(4), 12, SV[2], "confirmed");
+  // one customer, two vehicles, same day
+  const lee = T.customers[2], second = { id: uuid(), created_at: now(), customer_id: lee.id, year: 2021, make: "Audi", model: "SQ7", trim: null, size: "suv", specs: { engine: "4.0L 8-cyl", drive: "All-Wheel Drive" }, color: "Gray", plate: null, vin: null, notes: null };
+  T.vehicles.push(second);
+  addBooking(2, day(2), 10, SV[0], "confirmed");
+  addBooking(2, day(2), 12, sv("int-mini", ["seats"]), "confirmed", { vehicle_id: second.id, vehicle: "2021 Audi SQ7", size: "suv", quoted: 130 });
   // a customer on an every-other-week repeat
   const sid = uuid(); T.booking_series.push({ id: sid, created_at: now(), active: true, every_weeks: 2, hour: 8, start_day: day(3), end_day: null, booked_through: null, skipped: [], template: { customer_id: T.customers[5].id } });
   for (let k = 0; k * 14 <= 180; k++) addBooking(5, day(3 + k * 14), 8, SV[0], k ? "confirmed" : "new", { series_id: sid, source: "repeat" });
