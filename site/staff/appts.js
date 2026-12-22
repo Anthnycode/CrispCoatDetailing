@@ -115,16 +115,32 @@ document.querySelector("main").addEventListener("change", async e => {
 /* ---------- New appointment ---------- */
 document.addEventListener("click", e => { if (e.target.closest("[data-new-appt]")) newAppointment(); });
 
+// One customer, one day, one or more vehicles. Each vehicle is saved as its own appointment (its own package,
+// price and start time), so finishing, receipts, chemicals and analytics work per vehicle.
+const MAX_CARS = 6, FORM_HOURS = Array.from({ length: 30 }, (_, i) => 5 + i / 2); // 5:00 AM to 7:30 PM
 function newAppointment(pre = {}) {
-  const f = { textBooked: true, customer_id: null, name: "", phone: "", email: "", address: "", town: "Beaumont", vehicle_id: null, vinfo: null, newVehicle: false,
-    pkg: (PACKAGES.find(p => p.pick) || PACKAGES[0] || { id: "other" }).id, scope: "full", size: "sedan", other: OTHER_SERVICES[0], price: "", priceTouched: false, day: addDays(todayKey(), 1), hour: 8, repeat: 0, until: "", notes: "", status: "confirmed", ...pre };
-  if (f.customer_id) { const c = DB.customers.find(x => x.id === f.customer_id); if (c) Object.assign(f, { name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "", town: c.town || "" }); }
+  const f = { textBooked: true, customer_id: null, name: "", phone: "", email: "", address: "", town: "Beaumont", day: addDays(todayKey(), 1), repeat: 0, until: "", notes: "", cars: [], ...pre };
+  const first = CATALOG.packages.find(p => p.pick && !p.off) || CATALOG.packages.find(p => !p.off) || CATALOG.packages[0];
+  const gap = Math.max(0.5, +((DB.settings.booking || {}).gap) || 2);
   const cv = () => DB.vehicles.filter(v => v.customer_id === f.customer_id);
-  if (f.customer_id && !f.vehicle_id && cv().length) f.vehicle_id = cv()[cv().length - 1].id;
-  const vSize = () => { const v = f.vehicle_id ? DB.vehicles.find(x => x.id === f.vehicle_id) : f.vinfo; return v && v.size; };
-  if (vSize()) f.size = vSize();
-  const autoPrice = () => f.pkg === "other" || f.pkg === "ceramic" ? null : priceOf(f.size, f.pkg, f.scope);
-  const hours = Array.from({ length: 30 }, (_, i) => 5 + i / 2); // 5:00 AM to 7:30 PM
+  const vSize = c => { const v = c.vehicle_id ? DB.vehicles.find(x => x.id === c.vehicle_id) : c.vinfo; return v && v.size; };
+  const autoPrice = c => c.pkg === "other" ? null : Catalog.price(CATALOG, c.pkg, c.size, c.addons);
+  const refreshPrice = c => { if (!c.priceTouched) { const a = autoPrice(c); c.price = a == null ? "" : a; } };
+  // Start times nobody picked by hand follow the vehicle before them
+  const flowHours = () => f.cars.forEach((c, i) => { if (i && !c.hourTouched) c.hour = Math.min(19.5, +f.cars[i - 1].hour + gap); });
+  // A saved vehicle that isn't on this appointment yet (newest first), or a blank one
+  function pickVehicle(c) {
+    const used = f.cars.filter(x => x !== c).map(x => x.vehicle_id), free = cv().filter(v => !used.includes(v.id));
+    Object.assign(c, { vehicle_id: free.length ? free[free.length - 1].id : null, vinfo: null, newVehicle: !free.length });
+    if (vSize(c)) c.size = vSize(c);
+  }
+  function addCar() {
+    const c = { vehicle_id: null, vinfo: null, newVehicle: false, pkg: first.id, addons: [], other: OTHER_SERVICES[0], size: "sedan", price: "", priceTouched: false, hour: 8, hourTouched: false };
+    f.cars.push(c); pickVehicle(c); flowHours();
+  }
+  function setCustomer(c) { Object.assign(f, { customer_id: c.id, name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "", town: c.town || "" }); }
+  if (f.customer_id) { const c = DB.customers.find(x => x.id === f.customer_id); if (c) setCustomer(c); }
+  addCar();
 
   function custBlock() {
     if (f.customer_id) return `<div class="vcard" style="grid-column:1/-1"><b>${esc(f.name)}</b><small>${esc(fmtPhone(f.phone))}${f.email ? " · " + esc(f.email) : ""}</small><small>${esc(f.address)}${f.town ? ", " + esc(f.town) : ""}</small>
@@ -136,65 +152,90 @@ function newAppointment(pre = {}) {
       <div class="field"><label for="na-town">City</label><input id="na-town" data-f="town" value="${esc(f.town)}"></div>
       <div class="field"><label for="na-email">Email</label><input id="na-email" data-f="email" type="email" value="${esc(f.email)}"></div>`;
   }
-  function vehicleBlock() {
-    const list = cv();
-    if (list.length && !f.newVehicle) return `<div class="field full"><label for="na-veh">Vehicle</label><select id="na-veh" data-f-veh>${list.map(v => `<option value="${esc(v.id)}" ${v.id === f.vehicle_id ? "selected" : ""}>${esc(vehicleLabel(v) || "Vehicle")}</option>`).join("")}<option value="__new">+ Add another vehicle</option></select></div>`;
-    return `<div id="na-vp" class="vp"></div>${list.length ? `<button type="button" class="linkbtn" style="margin:0" data-f-oldveh>Use a saved vehicle</button>` : ""}`;
+  function carBlock(c, i) {
+    const list = cv(), many = f.cars.length > 1, id = k => `na-${k}-${i}`;
+    const veh = list.length && !c.newVehicle
+      ? `<div class="field full"><label for="${id("veh")}">Vehicle</label><select id="${id("veh")}" data-c-veh="${i}">${c.vehicle_id ? "" : `<option value="" selected>Pick a vehicle</option>`}${list.map(v => `<option value="${esc(v.id)}" ${v.id === c.vehicle_id ? "selected" : ""}>${esc(vehicleLabel(v) || "Vehicle")}</option>`).join("")}<option value="__new">+ Add a new vehicle</option></select></div>`
+      : `<div id="${id("vp")}" class="vp"></div>${list.length ? `<button type="button" class="linkbtn" style="margin:0;grid-column:1/-1;justify-self:start" data-c-oldveh="${i}">Use a saved vehicle</button>` : ""}`;
+    const pkgs = CATALOG.categories.map(k => { const ps = CATALOG.packages.filter(p => p.cat === k.id); return ps.length ? `<optgroup label="${esc(k.name)}">${ps.map(p => `<option value="${esc(p.id)}" ${p.id === c.pkg ? "selected" : ""}>${esc(p.name)}${p.off ? " (hidden)" : ""}</option>`).join("")}</optgroup>` : ""; }).join("");
+    const p = pkgById(c.pkg), adds = p ? Catalog.addonsFor(CATALOG, p.cat) : [];
+    return `<fieldset class="car ${many ? "many" : ""}"><legend>${many ? "Vehicle " + (i + 1) : "Vehicle"}</legend>
+      ${many ? `<button type="button" class="linkbtn car-x" data-c-del="${i}">Remove</button>` : ""}${veh}
+      <div class="field"><label for="${id("pkg")}">Package</label><select id="${id("pkg")}" data-c="${i}|pkg">${pkgs}<optgroup label="Not on the menu"><option value="other" ${c.pkg === "other" ? "selected" : ""}>Other</option></optgroup></select></div>
+      <div class="field"><label for="${id("size")}">Size</label><select id="${id("size")}" data-c="${i}|size">${SIZES.map(s => `<option value="${s.id}" ${s.id === c.size ? "selected" : ""}>${s.name}</option>`).join("")}</select></div>
+      ${c.pkg === "other" ? `<div class="field full"><label for="${id("other")}">Service</label><select id="${id("other")}" data-c="${i}|other">${OTHER_SERVICES.map(o => `<option ${o === c.other ? "selected" : ""}>${o}</option>`).join("")}</select></div>` : ""}
+      ${adds.length ? `<div class="field full"><span class="flabel">Add-ons</span><div class="checks">${adds.map(a => `<label><input type="checkbox" data-c-add="${i}|${esc(a.id)}" ${c.addons.includes(a.id) ? "checked" : ""}> ${esc(a.name)} <span class="dim">$${a.price}${a.from ? "+" : ""}</span></label>`).join("")}</div></div>` : ""}
+      <div class="field"><label for="${id("hour")}">Start</label><select id="${id("hour")}" data-c="${i}|hour">${FORM_HOURS.map(h => `<option value="${h}" ${h === +c.hour ? "selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></div>
+      <div class="field"><label for="${id("price")}">Price ($)</label><input id="${id("price")}" data-c="${i}|price" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.price)}" placeholder="Quote"></div>
+    </fieldset>`;
   }
-  function render() {
-    const auto = autoPrice(); if (!f.priceTouched) f.price = auto == null ? "" : auto;
-    openDrawer("New appointment", `<form class="form" id="naForm" novalidate>
+  const sumText = () => { const ps = f.cars.map(c => c.price); return `${f.cars.length} vehicles · ${ps.some(p => p === "") ? "needs a quote" : money(ps.reduce((s, p) => s + +p, 0)) + " total"}`; };
+  function html() {
+    f.cars.forEach(refreshPrice);
+    return `<form class="form" id="naForm" novalidate>
       <h4>Customer</h4>${custBlock()}
-      <h4>Vehicle</h4>${vehicleBlock()}
-      <h4>Service</h4>
-      <div class="field"><label for="na-pkg">Package</label><select id="na-pkg" data-f="pkg">${Object.entries(PKG_NAMES).map(([k, v]) => `<option value="${k}" ${k === f.pkg ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-      ${f.pkg === "other" ? `<div class="field"><label for="na-other">Service</label><select id="na-other" data-f="other">${OTHER_SERVICES.map(o => `<option ${o === f.other ? "selected" : ""}>${o}</option>`).join("")}</select></div>`
-        : `<div class="field"><label for="na-scope">Scope</label><select id="na-scope" data-f="scope">${Object.entries(SCOPE_NAMES).map(([k, v]) => `<option value="${k}" ${k === f.scope ? "selected" : ""}>${v}</option>`).join("")}</select></div>`}
-      <div class="field"><label for="na-size">Size</label><select id="na-size" data-f="size">${SIZES.map(s => `<option value="${s.id}" ${s.id === f.size ? "selected" : ""}>${s.name}</option>`).join("")}</select></div>
-      <div class="field"><label for="na-price">Price ($)</label><input id="na-price" data-f="price" type="number" min="0" step="1" inputmode="numeric" value="${esc(f.price)}" placeholder="Quote"></div>
       <h4>When</h4>
       <div class="field"><label for="na-day">Day</label><input id="na-day" data-f="day" type="date" value="${esc(f.day)}"></div>
-      <div class="field"><label for="na-hour">Start</label><select id="na-hour" data-f="hour">${hours.map(h => `<option value="${h}" ${h === +f.hour ? "selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></div>
       <div class="field"><label for="na-rep">Repeat</label><select id="na-rep" data-f="repeat">${[[0, "Doesn't repeat"], [1, "Every week"], [2, "Every 2 weeks"], [3, "Every 3 weeks"], [4, "Every 4 weeks"]].map(([w, t]) => `<option value="${w}" ${w === +f.repeat ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       ${+f.repeat ? `<div class="field"><label for="na-until">Until (optional)</label><input id="na-until" data-f="until" type="date" value="${esc(f.until)}"></div>
         <p class="note" style="grid-column:1/-1;margin:0">${esc(repeatSummary())}. Visits are put on the calendar about 6 months ahead and kept topped up. Taken or blocked dates are skipped. The customer is told repeat prices may vary and can go down for regulars or more cars, so adjust Charged on each visit as needed.</p>` : ""}
+      ${f.cars.map(carBlock).join("")}
+      <div class="row" style="grid-column:1/-1">${f.cars.length < MAX_CARS ? `<button type="button" class="btn" data-c-new>+ Add another vehicle</button>` : ""}${f.cars.length > 1 ? `<b id="naSum">${sumText()}</b>` : ""}</div>
       <div class="field full"><label for="na-notes">Notes</label><textarea id="na-notes" data-f="notes">${esc(f.notes)}</textarea></div>
       <div class="field full"><div class="checks"><label><input type="checkbox" id="na-text" ${f.textBooked ? "checked" : ""}> Text the customer a booking confirmation</label></div></div>
       <p class="err" id="naErr" style="grid-column:1/-1"></p>
-      <div class="drawer-foot" style="grid-column:1/-1"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-lime">Save appointment</button></div>
-    </form>`);
-    const vpEl = $("#na-vp");
-    if (vpEl) VehiclePicker.mount(vpEl, { value: f.vinfo, vin: true, prefix: "na", onChange: v => { f.vinfo = v.make || v.label ? v : null; if (v.size && v.size !== f.size) { f.size = v.size; const s = $("#na-size"); if (s) s.value = v.size; refreshPrice(); } } });
-    wire();
+      <div class="drawer-foot" style="grid-column:1/-1"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-lime">${f.cars.length > 1 ? `Save ${f.cars.length} appointments` : "Save appointment"}</button></div>
+    </form>`;
   }
-  function repeatSummary() { const wd = fromKey(f.day).toLocaleDateString("en-US", { weekday: "long" }); return (+f.repeat === 1 ? "Every " + wd : +f.repeat === 2 ? "Every other " + wd : `Every ${f.repeat} weeks on ${wd}`) + " at " + hourLabel(+f.hour); }
-  function refreshPrice() { if (f.priceTouched) return; const a = autoPrice(); f.price = a == null ? "" : a; const p = $("#na-price"); if (p) p.value = f.price; }
+  // Re-renders keep the drawer where it was scrolled to
+  function render() {
+    const box = $("#naBox"), at = drawer.box.scrollTop;
+    if (box) box.innerHTML = html(); else openDrawer("New appointment", `<div id="naBox">${html()}</div>`);
+    f.cars.forEach((c, i) => {
+      const el = $("#na-vp-" + i); if (!el) return;
+      VehiclePicker.mount(el, { value: c.vinfo, vin: true, prefix: "na" + i, onChange: v => {
+        c.vinfo = v.make || v.label ? v : null;
+        if (v.size && v.size !== c.size) { c.size = v.size; const s = $("#na-size-" + i); if (s) s.value = v.size; showPrice(c, i); }
+      } });
+    });
+    wire(); if (box) drawer.box.scrollTop = at;
+  }
+  function repeatSummary() { const wd = fromKey(f.day).toLocaleDateString("en-US", { weekday: "long" }); return +f.repeat === 1 ? "Every " + wd : +f.repeat === 2 ? "Every other " + wd : `Every ${f.repeat} weeks on ${wd}`; }
+  function showPrice(c, i) { refreshPrice(c); const p = $("#na-price-" + i); if (p && !c.priceTouched) p.value = c.price; if ($("#naSum")) $("#naSum").textContent = sumText(); }
   function wire() {
     const form = $("#naForm");
     form.addEventListener("input", e => {
-      const k = e.target.dataset.f;
-      if (k) { f[k] = e.target.value; if (k === "price") f.priceTouched = true; if (["size", "scope"].includes(k)) refreshPrice(); }
-      if (e.target.dataset.fSearch !== undefined) search(e.target.value);
+      const d = e.target.dataset;
+      if (d.f) f[d.f] = e.target.value;
+      if (d.c) { const [i, k] = d.c.split("|"), c = f.cars[i]; c[k] = e.target.value; if (k === "price") c.priceTouched = e.target.value !== ""; if (k === "price" || k === "size") showPrice(c, i); }
+      if (d.fSearch !== undefined) search(e.target.value);
     });
     form.addEventListener("change", e => {
-      const k = e.target.dataset.f;
-      if (["pkg", "repeat"].includes(k) || (k === "day" && +f.repeat) || (k === "hour" && +f.repeat)) { snapshot(); render(); }
-      if (e.target.dataset.fVeh !== undefined) {
-        if (e.target.value === "__new") { f.newVehicle = true; f.vehicle_id = null; snapshot(); return render(); }
-        f.vehicle_id = e.target.value; const s = vSize(); if (s) { f.size = s; $("#na-size").value = s; refreshPrice(); }
+      const d = e.target.dataset;
+      if (e.target.id === "na-text") f.textBooked = e.target.checked;
+      if (d.f === "repeat" || (d.f === "day" && +f.repeat && f.day)) return render();
+      if (d.c) {
+        const [i, k] = d.c.split("|"), c = f.cars[i];
+        if (k === "pkg") { c.priceTouched = false; return render(); }
+        if (k === "hour") { c.hour = +c.hour; c.hourTouched = true; flowHours(); if (f.cars.length > 1) return render(); }
+      }
+      if (d.cAdd) { const [i, id] = d.cAdd.split("|"), c = f.cars[i]; c.addons = Catalog.toggle(CATALOG, c.addons, id); c.priceTouched = false; showPrice(c, i); $$(`[data-c-add^="${i}|"]`).forEach(x => (x.checked = c.addons.includes(x.dataset.cAdd.split("|")[1]))); }
+      if (d.cVeh !== undefined) {
+        const i = d.cVeh, c = f.cars[i];
+        if (e.target.value === "__new") { Object.assign(c, { newVehicle: true, vehicle_id: null, vinfo: null }); return render(); }
+        c.vehicle_id = e.target.value || null; const s = vSize(c); if (s) { c.size = s; $("#na-size-" + i).value = s; showPrice(c, i); }
       }
     });
     form.addEventListener("click", e => {
-      const r = e.target.closest("[data-pick-cust]");
-      if (r) { const c = DB.customers.find(x => x.id === r.dataset.pickCust); snapshot(); Object.assign(f, { customer_id: c.id, name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "", town: c.town || "", newVehicle: false, vinfo: null });
-        const l = cv(); f.vehicle_id = l.length ? l[l.length - 1].id : null; if (vSize()) f.size = vSize(); return render(); }
-      if (e.target.closest("[data-f-unpick]")) { snapshot(); Object.assign(f, { customer_id: null, vehicle_id: null, newVehicle: false }); return render(); }
-      if (e.target.closest("[data-f-oldveh]")) { snapshot(); f.newVehicle = false; f.vinfo = null; f.vehicle_id = cv()[0].id; return render(); }
+      const hit = s => e.target.closest(s); let b;
+      if ((b = hit("[data-pick-cust]"))) { setCustomer(DB.customers.find(x => x.id === b.dataset.pickCust)); f.cars.forEach(c => (c.vehicle_id = null)); f.cars.forEach(c => { if (!c.vinfo) pickVehicle(c); else c.newVehicle = true; }); return render(); }
+      if (hit("[data-f-unpick]")) { f.customer_id = null; f.cars.forEach(c => Object.assign(c, { vehicle_id: null, newVehicle: false })); return render(); }
+      if ((b = hit("[data-c-oldveh]"))) { const c = f.cars[b.dataset.cOldveh]; pickVehicle(c); if (c.newVehicle) Object.assign(c, { newVehicle: false, vehicle_id: null }); return render(); }
+      if ((b = hit("[data-c-del]"))) { f.cars.splice(+b.dataset.cDel, 1); flowHours(); return render(); }
+      if (hit("[data-c-new]")) { addCar(); render(); const l = $$("#naForm .car").pop(); if (l) l.scrollIntoView({ block: "start", behavior: "smooth" }); }
     });
     form.addEventListener("submit", save);
   }
-  // keep typed values when the form re-renders
-  function snapshot() { $$("#naForm [data-f]").forEach(el => (f[el.dataset.f] = el.value)); }
   function search(q) {
     const box = $("#na-results"); q = q.trim().toLowerCase(); const d = q.replace(/\D/g, "");
     if (q.length < 2) { box.hidden = true; return; }
@@ -203,36 +244,58 @@ function newAppointment(pre = {}) {
     box.innerHTML = hits.map(c => `<button type="button" data-pick-cust="${esc(c.id)}"><b>${esc(c.name)}</b><small>${esc(fmtPhone(c.phone))}${c.town ? " · " + esc(c.town) : ""} · ${DB.vehicles.filter(v => v.customer_id === c.id).map(vehicleLabel).filter(Boolean).map(esc).join(", ") || "no vehicle yet"}</small></button>`).join("");
   }
   async function save(e) {
-    e.preventDefault(); snapshot();
-    const err = $("#naErr"), btn = e.submitter || $("#naForm [type=submit]");
+    e.preventDefault();
+    const err = $("#naErr"), btn = e.submitter || $("#naForm [type=submit]"), label = btn.textContent, many = f.cars.length > 1;
     const digits = String(f.phone).replace(/\D/g, "");
     if (!f.name.trim()) return (err.textContent = "Add the customer's name.");
     if (digits && digits.length !== 10 && !(digits.length === 11 && digits[0] === "1")) return (err.textContent = "Mobile number should be 10 digits.");
     if (!f.address.trim()) return (err.textContent = "Add the address so it shows on the route.");
     if (!f.day) return (err.textContent = "Pick a day.");
-    const veh = f.vehicle_id ? { id: f.vehicle_id } : f.vinfo && f.vinfo.make ? { year: f.vinfo.year, make: f.vinfo.make, model: f.vinfo.model, trim: f.vinfo.trim, size: f.vinfo.size, specs: f.vinfo.specs || {}, vin: f.vinfo.vin } : null;
-    const service = f.pkg === "other" ? f.other : f.pkg === "ceramic" ? "Ceramic / correction" : pkgName(f.pkg) + " · " + SCOPE_NAMES[f.scope];
-    const j = {
-      customer_id: f.customer_id, name: f.name.trim(), phone: digits ? "+1" + digits.slice(-10) : null, email: f.email.trim() || null, address: f.address.trim(), town: f.town.trim(),
-      day: f.day, hour: +f.hour, service, size: f.size, pkg: f.pkg, scope: f.pkg === "other" ? "full" : f.scope, quoted: f.price === "" ? null : Math.round(+f.price),
-      notes: f.notes.trim() || null, status: "confirmed", source: "staff",
-      // a picked/saved vehicle goes in as an object; a typed-in one as plain text
-      vehicle: veh || (f.vinfo && f.vinfo.label ? f.vinfo.label.slice(0, 80) : null),
-      ...(+f.repeat ? { repeat_weeks: +f.repeat, repeat_until: f.until || null } : {}),
-    };
+    // Check every start time first, so a clash is caught before anything is saved
+    for (let i = 0; i < f.cars.length; i++) {
+      const h = +f.cars[i].hour;
+      if (f.cars.findIndex(c => +c.hour === h) !== i) return (err.textContent = `Two vehicles start at ${hourLabel(h)}. Give each one its own start time, 30 minutes apart is fine.`);
+      const other = DB.bookings.find(b => b.day === f.day && b.hour === h && b.status !== "cancelled");
+      if (other) return (err.textContent = `${hourLabel(h)} is already booked for ${other.name}. Pick another time${many ? " for vehicle " + (i + 1) : ""}.`);
+    }
     btn.disabled = true; btn.textContent = "Saving…"; err.textContent = "";
-    const { data, error } = await sb.rpc("book_job", { j });
-    btn.disabled = false; btn.textContent = "Save appointment";
-    if (error) { err.textContent = error.code === "23505" ? "That start time is already booked. Pick another time." : /book_job|function/i.test(error.message) ? "The December database update hasn't been run yet." : "Couldn't save: " + error.message; return; }
-    f.textBooked = !!($("#na-text") && $("#na-text").checked);
-    const texted = f.textBooked && j.phone && data && data.ref ? await notify(data.ref, ["booked"]) : null;
+    const phone = digits ? "+1" + digits.slice(-10) : null, saved = [], total = f.cars.length;
+    let made = 0, skipped = [];
+    while (f.cars.length) {
+      const c = f.cars[0], v = c.vinfo;
+      const { data, error } = await sb.rpc("book_job", { j: {
+        customer_id: f.customer_id, name: f.name.trim(), phone, email: f.email.trim() || null, address: f.address.trim(), town: f.town.trim(),
+        day: f.day, hour: +c.hour, service: c.pkg === "other" ? c.other : Catalog.service(CATALOG, c.pkg, c.addons), size: c.size, pkg: c.pkg, scope: c.pkg === "other" ? "full" : sideOf(c.pkg),
+        quoted: c.price === "" ? null : Math.round(+c.price), notes: f.notes.trim() || null, status: "confirmed", source: "staff",
+        // a picked/saved vehicle goes in as an object; a typed-in one as plain text
+        vehicle: c.vehicle_id ? { id: c.vehicle_id } : v && v.make ? { year: v.year, make: v.make, model: v.model, trim: v.trim, size: v.size, specs: v.specs || {}, vin: v.vin } : v && v.label ? v.label.slice(0, 80) : null,
+        ...(+f.repeat ? { repeat_weeks: +f.repeat, repeat_until: f.until || null } : {}),
+      } });
+      if (error) {
+        const why = error.code === "23505" ? "that start time was just taken. Pick another time." : /book_job|function/i.test(error.message) ? "the December database update hasn't been run yet." : error.message;
+        await loadAll();
+        // Keep the vehicles that still need saving in the form. The customer exists now, so tie them to it.
+        if (saved.length) { const cu = DB.customers.find(x => x.id === f.customer_id); if (cu) setCustomer(cu); f.cars[0].hourTouched = true; }
+        render(); const el = $("#naErr");
+        el.textContent = saved.length ? `${saved.length} of ${total} saved. This one didn't: ${why}` : "Couldn't save: " + why;
+        if (saved.length) await textThem();
+        return;
+      }
+      f.customer_id = (data && data.customer_id) || f.customer_id;
+      if (data && data.ref) saved.push(data.ref);
+      made += (data && data.repeats_booked) || 0; skipped = skipped.concat((data && data.repeats_skipped) || []);
+      f.cars.shift();
+    }
+    const texted = await textThem();
     closeDrawer(); await loadAll();
-    if (texted) { const c = document.querySelector(`[data-ref="${CSS.escape(data.ref)}"]`); if (c) flash(c, notifyMsg(texted, j.name.split(" ")[0]), !texted.ok); }
-    if (data && data.series_id) {
-      const sk = (data.repeats_skipped || []).length;
-      $("#apptList").insertAdjacentHTML("beforebegin", `<p class="note lime" id="naMsg">Saved, plus ${data.repeats_booked} repeat visit${data.repeats_booked === 1 ? "" : "s"}${sk ? `. Skipped ${sk} date${sk === 1 ? "" : "s"} that ${sk === 1 ? "was" : "were"} taken or blocked: ${(data.repeats_skipped || []).map(dayLabel).join(", ")}` : ""}.</p>`);
+    if (texted) { const c = document.querySelector(`[data-ref="${CSS.escape(saved[0])}"]`); if (c) flash(c, notifyMsg(texted, f.name.trim().split(" ")[0]), !texted.ok); }
+    if (+f.repeat || total > 1) {
+      const sk = skipped.length, days = [...new Set(skipped)];
+      $("#apptList").insertAdjacentHTML("beforebegin", `<p class="note lime" id="naMsg">Saved${total > 1 ? ` ${total} vehicles for ${esc(f.name.trim())}` : ""}${+f.repeat ? `, plus ${made} repeat visit${made === 1 ? "" : "s"}${sk ? `. Skipped ${sk} that ${sk === 1 ? "was" : "were"} taken or blocked: ${days.map(dayLabel).join(", ")}` : ""}` : ""}.</p>`);
       setTimeout(() => $("#naMsg") && $("#naMsg").remove(), 12000);
     }
+    // One text covers every vehicle saved
+    function textThem() { return f.textBooked && phone && saved.length ? notify(saved[0], ["booked"], saved.slice(1)) : null; }
   }
   render();
 }

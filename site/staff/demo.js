@@ -34,24 +34,25 @@
     T.customers.push(c);
     T.vehicles.push({ id: uuid(), created_at: c.created_at, customer_id: c.id, year: v[0], make: v[1], model: v[2], trim: null, size: v[3], specs: v[4], color: v[5], plate: null, vin: null, notes: null });
   });
-  // amounts: package -> [sedan, mid, suv]
+  // amounts: package -> [sedan, mid, suv]. The first two still have the old packages, to show "Copy amounts" on Inventory
   const P = (name, category, unit, size, cost, onHand, low, side, am) => T.products.push({ id: uuid(), created_at: now(), name, category, unit, container_size: size, container_cost: cost, on_hand: onHand, reorder_at: low, side,
     amounts: Object.fromEntries(Object.entries(am).map(([k, [s, m, l]]) => [k, { sedan: s, mid: m, suv: l }])), active: true, notes: null });
   P("Tire shine", "Exterior", "oz", 128, 32, 400, 24, "ext", { mini: [1, 1.5, 2], plus: [1, 1.5, 2], premium: [1.5, 2, 2.5] });
   P("Foam soap", "Exterior", "oz", 128, 38, 420, 32, "ext", { mini: [2, 2.5, 3], plus: [2, 2.5, 3], premium: [3, 3.5, 4], ceramic: [3, 3.5, 4] });
-  P("Iron remover", "Exterior", "oz", 128, 55, 300, 32, "ext", { plus: [3, 4, 5], premium: [3, 4, 5], ceramic: [4, 5, 6] });
-  P("Clay lube", "Exterior", "oz", 64, 22, 160, 16, "ext", { plus: [2, 2.5, 3], premium: [2, 2.5, 3], ceramic: [3, 3.5, 4] });
-  P("Spray sealant", "Exterior", "oz", 32, 30, 120, 8, "ext", { plus: [1, 1.5, 2], premium: [1.5, 2, 2.5] });
-  P("Interior cleaner", "Interior", "oz", 128, 28, 380, 32, "int", { mini: [1.5, 2, 2.5], plus: [2, 2.5, 3], premium: [3, 3.5, 4] });
-  P("Leather conditioner", "Interior", "oz", 16, 24, 40, 4, "int", { premium: [1, 1, 1.5] });
-  P("Microfiber towels", "Supplies", "each", 24, 36, 60, 12, "any", { mini: [0.2, 0.2, 0.25], plus: [0.25, 0.25, 0.35], premium: [0.35, 0.4, 0.5], ceramic: [0.5, 0.5, 0.6] });
+  P("Iron remover", "Exterior", "oz", 128, 55, 300, 32, "ext", { premier: [3, 4, 5], "clay-seal": [3, 4, 5], enhancement: [3, 4, 5], "correction-1": [4, 5, 6], "correction-2": [4, 5, 6] });
+  P("Clay lube", "Exterior", "oz", 64, 22, 160, 16, "ext", { premier: [2, 2.5, 3], "clay-seal": [2, 2.5, 3], enhancement: [2, 2.5, 3], "correction-1": [3, 3.5, 4], "correction-2": [3, 3.5, 4] });
+  P("Spray sealant", "Exterior", "oz", 32, 30, 120, 8, "ext", { premier: [1, 1.5, 2], "clay-seal": [1, 1.5, 2] });
+  P("Interior cleaner", "Interior", "oz", 128, 28, 380, 32, "int", { standard: [1.5, 2, 2.5], premier: [2, 2.5, 3], "int-mini": [1.5, 2, 2.5], "int-full": [2, 2.5, 3], "int-reset": [3, 3.5, 4] });
+  P("Leather conditioner", "Interior", "oz", 16, 24, 40, 4, "int", { premier: [1, 1, 1.5], "int-full": [1, 1, 1.5], "int-reset": [1, 1, 1.5] });
+  P("Microfiber towels", "Supplies", "each", 24, 36, 60, 12, "any", { standard: [0.2, 0.2, 0.25], premier: [0.25, 0.25, 0.35], xpress: [0.2, 0.2, 0.25], "int-reset": [0.35, 0.4, 0.5] });
 
-  const SV = [["Plus · Full detail", "plus", "full"], ["Mini · Full detail", "mini", "full"], ["Premium · Full detail", "premium", "full"], ["Plus · Exterior only", "plus", "ext"], ["Mini · Interior only", "mini", "int"]];
-  const PR = { sedan: { mini: [60, 60], plus: [110, 70], premium: [160, 100] }, mid: { mini: [80, 80], plus: [130, 90], premium: [180, 120] }, suv: { mini: [90, 90], plus: [150, 100], premium: [200, 140] } };
-  const price = (size, pkg, scope) => { const p = PR[size][pkg]; if (!p) return null; return scope === "ext" ? p[0] : scope === "int" ? p[1] : p[0] + p[1]; };
+  // [service text, package, scope, add-ons]
+  const CAT = Catalog.clean(null), sv = (pkg, adds = []) => [Catalog.service(CAT, pkg, adds), pkg, CAT.categories.find(c => c.id === CAT.packages.find(p => p.id === pkg).cat).side, adds];
+  const SV = [sv("premier"), sv("standard"), sv("premier", ["engine-bay"]), sv("clay-seal"), sv("int-mini")];
+  const price = (size, pkg, adds) => Catalog.price(CAT, pkg, size, adds);
   function addBooking(ci, d, hour, sv, status, extra = {}) {
-    const c = T.customers[ci], v = T.vehicles[ci], [service, pkg, scope] = sv;
-    const b = { ref: ref(), created_at: now(), status, day: d, hour, service, size: v.size, quoted: price(v.size, pkg, scope), amount: null, name: c.name, phone: c.phone, email: null,
+    const c = T.customers[ci], v = T.vehicles[ci], [service, pkg, scope, adds] = sv;
+    const b = { ref: ref(), created_at: now(), status, day: d, hour, service, size: v.size, quoted: price(v.size, pkg, adds), amount: null, name: c.name, phone: c.phone, email: null,
       address: c.address, town: c.town, vehicle: `${v.year} ${v.make} ${v.model}`, notes: null, source: "website", terms_version: "2026-11-23", terms_accepted_at: now(),
       customer_id: c.id, vehicle_id: v.id, series_id: null, pkg, scope, lat: c.lat, lng: c.lng, ...extra };
     T.bookings.push(b); return b;
@@ -65,8 +66,8 @@
   // one mileage log per work day
   [...new Set(T.bookings.map(b => b.day))].forEach(d => { const mi = 20 + (+d.slice(-2) % 17); T.mileage_log.push({ id: seq++, created_at: now(), day: d, miles: mi, mpg: 18, fuel_price: 4.75, fuel_cost: +(mi / 18 * 4.75).toFixed(2), legs: {}, source: "route", notes: "Route" }); });
   // today and coming up
-  addBooking(2, day(0), 8, SV[0], "in_progress", { texts: [{ kind: "booked", at: now(), ok: true }, { kind: "started", at: now(), ok: true }] }); addBooking(4, day(0), 10, SV[1], "confirmed"); addBooking(1, day(0), 14, ["Premium · Exterior only", "premium", "ext"], "new");
-  addBooking(3, day(1), 10, SV[0], "new"); addBooking(6, day(2), 8, ["Ceramic / correction", "ceramic", "full"], "new", { quoted: 595 });
+  addBooking(2, day(0), 8, SV[0], "in_progress", { texts: [{ kind: "booked", at: now(), ok: true }, { kind: "started", at: now(), ok: true }] }); addBooking(4, day(0), 10, SV[1], "confirmed"); addBooking(1, day(0), 14, sv("enhancement"), "new");
+  addBooking(3, day(1), 10, SV[0], "new"); addBooking(6, day(2), 8, sv("correction-1", ["ceramic-3"]), "new");
   addBooking(4, day(4), 12, SV[2], "confirmed");
   // a customer on an every-other-week repeat
   const sid = uuid(); T.booking_series.push({ id: sid, created_at: now(), active: true, every_weeks: 2, hour: 8, start_day: day(3), end_day: null, booked_through: null, skipped: [], template: { customer_id: T.customers[5].id } });
@@ -245,11 +246,11 @@
   }
 
   // Texts: pretend they all went out, and record them on the booking like the real text function does
-  async function notify(ref, kinds) {
+  async function notify(ref, kinds, also = []) {
     const b = T.bookings.find(x => x.ref === ref);
     if (!b) return { ok: false, error: "not_found", results: {} };
     if (!b.phone) return { ok: false, error: "no_phone", results: {} };
-    b.texts = (b.texts || []).concat(kinds.map(k => ({ kind: k, at: now(), ok: true })));
+    [ref, ...also].map(r => T.bookings.find(x => x.ref === r)).filter(Boolean).forEach(x => { x.texts = (x.texts || []).concat(kinds.map(k => ({ kind: k, at: now(), ok: true }))); });
     return { ok: true, results: Object.fromEntries(kinds.map(k => [k, "sent"])) };
   }
   window.CC_DEMO = { client, geo, notify };
