@@ -11,7 +11,8 @@ Everything here is built and tested against stand-ins (Nov 22, 2026). Going live
 | `site/js/select.js` | Styled dropdown menus on computers (phones keep the native picker). The real `<select>` stays in the page, so forms work unchanged. |
 | `netlify/functions/vehicles.js` | Vehicle data (EPA fueleconomy.gov + NHTSA vPIC, free, no keys), cached at Netlify's edge. |
 | `netlify/functions/geo.js` | Staff-only address lookup (US Census, OpenStreetMap backup) and routing (OSRM). Free, no keys. |
-| `netlify/functions/prices.js` | Public `GET /api/prices`: the packages set on the staff Packages tab (settings key `packages`: names, tags, what's included, prices; older saves used `prices`). The page falls back to its built-in Mini/Plus/Premium. |
+| `site/js/catalog.js` | The service menu: Christopher's built-in categories, packages and add-ons, plus the price and naming rules shared by the public page and the staff page. |
+| `netlify/functions/prices.js` | Public `GET /api/prices`: the menu saved on the staff Packages tab (settings key `catalog`). Until the first save, the page uses the menu built into `catalog.js`. The older `packages` and `prices` settings are no longer read. |
 | `netlify/functions/instagram.js` | Public `GET /api/instagram`: the newest Instagram posts for the Recent work row (edge-cached 15 min; last good list kept in settings `ig_posts`). Without `INSTAGRAM_TOKEN` the page keeps its own photos. `instagram-refresh.js` runs daily to keep the token alive. |
 | `netlify/functions/notify.js` | Staff-only `POST /api/notify`: texts a customer (started, finished, receipt, booked) and records it on the booking. Message wording is in `_texts.js`. |
 | `netlify/functions/series-topup.js` | Runs daily: keeps repeat bookings on the calendar about 6 months ahead. |

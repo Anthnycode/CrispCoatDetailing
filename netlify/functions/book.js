@@ -46,7 +46,7 @@ exports.handler = async (event) => {
     const until = weeks && /^\d{4}-\d{2}-\d{2}$/.test(String(b.repeat_until || "")) && b.repeat_until > day ? b.repeat_until : null;
     const job = {
       day, hour, name, phone: e164(phone), address,
-      service: clip(b.service, 120) || "Detail", size: pick(b.size, ["sedan", "mid", "suv"]), quoted,
+      service: clip(b.service, 300) || "Detail", size: pick(b.size, ["sedan", "mid", "suv"]), quoted,
       pkg: /^[a-z0-9_-]{1,24}$/i.test(String(b.pkg || "")) ? String(b.pkg) : null, scope: pick(b.scope, ["full", "ext", "int"]),
       email: clip(b.email, 120) || null, town: clip(b.town, 60), vehicle: clip(b.vehicle, 80) || null, notes: clip(b.notes, 600) || null,
       terms_version: clip(b.terms_version, 20) || null, status: "new", source: "website",

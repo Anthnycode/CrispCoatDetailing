@@ -1,4 +1,5 @@
-// POST /api/notify  { ref, kinds: ["booked" | "started" | "finished" | "receipt", ...] }  (staff only)
+// POST /api/notify  { ref, kinds: ["booked" | "started" | "finished" | "receipt", ...], also?: [refs] }  (staff only)
+// also = more vehicles booked for the same customer that day: one "booked" text covers them all.
 // Texts the customer of booking `ref`, in the order given, and records each text on the booking.
 const { sb, sms, json, staffFromEvent, textingProvider } = require("./_lib");
 const { TEXTS, logText } = require("./_texts");
@@ -9,7 +10,7 @@ exports.handler = async (event) => {
   if (!staff) return json(401, { error: "staff_only" });
   let b; try { b = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "bad_json" }); }
   const ref = String(b.ref || "").slice(0, 20);
-  const kinds = (Array.isArray(b.kinds) ? b.kinds : []).filter(k => TEXTS[k]).slice(0, 4);
+  const kinds = (Array.isArray(b.kinds) ? b.kinds : []).filter(k => ["booked", "started", "finished", "receipt"].includes(k)).slice(0, 4);
   if (!ref || !kinds.length) return json(400, { error: "missing" });
   if (!textingProvider()) return json(503, { error: "texting_off" });
 
@@ -17,11 +18,18 @@ exports.handler = async (event) => {
   if (!bk) return json(404, { error: "not_found" });
   if (!bk.phone) return json(400, { error: "no_phone" });
 
+  const more = [];
+  for (const r of (Array.isArray(b.also) ? b.also : []).slice(0, 5)) {
+    const [x] = await sb(`bookings?select=*&ref=eq.${encodeURIComponent(String(r).slice(0, 20))}`).catch(() => []);
+    if (x && x.phone === bk.phone && x.day === bk.day) more.push(x);
+  }
+
   const results = {};
   for (const k of kinds) { // one after another, so "finished" arrives before the receipt
-    const r = await sms(bk.phone, TEXTS[k](bk));
+    const r = await sms(bk.phone, k === "booked" && more.length ? TEXTS.bookedMany([bk, ...more]) : TEXTS[k](bk));
     results[k] = r.ok ? "sent" : r.error || "failed";
     await logText(ref, k, r);
+    if (k === "booked") for (const x of more) await logText(x.ref, k, r);
   }
   const ok = Object.values(results).every(v => v === "sent");
   return json(ok ? 200 : 502, { ok, results });

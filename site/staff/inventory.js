@@ -1,6 +1,9 @@
 /* Inventory tab: chemicals, how much each job uses (by package, exterior/interior and vehicle size), cost per job, stock. */
 const SIDE_NAMES = { ext: "Exterior", int: "Interior", any: "Every job" };
-const pkgKeys = () => [...PACKAGES.map(p => p.id), "ceramic", "other"];
+const pkgKeys = () => [...CATALOG.packages.map(p => p.id), "other"];
+// The December 2026 menu replaced Mini / Plus / Premium: which old package's amounts fit each new one
+const AMOUNTS_FROM = { standard: "mini", xpress: "mini", "int-mini": "mini", premier: "plus", "clay-seal": "plus", "int-full": "plus", enhancement: "premium", "int-reset": "premium", "correction-1": "ceramic", "correction-2": "ceramic" };
+const canCarry = p => Object.entries(AMOUNTS_FROM).some(([k, old]) => pkgById(k) && (p.amounts || {})[old]) && !pkgKeys().some(k => k !== "other" && (p.amounts || {})[k]);
 const unitCost = p => +p.container_size > 0 ? (+p.container_cost || 0) / +p.container_size : 0;
 const SIZE_KEYS = ["sedan", "mid", "suv"];
 // how much one job of this package and vehicle size uses (0 = not used)
@@ -24,6 +27,10 @@ RENDER.inventory = function () {
     ["Chemicals", ps.filter(p => p.active).length], ["Running low", low.length, low.length > 0],
     ["Shelf value", money(shelf)], ["Used this month", money2(usedMonth)],
   ].map(([k, v, hi]) => `<div class="stat ${hi ? "hi" : ""}"><small>${k}</small><b>${v}</b></div>`).join("");
+  const carry = ps.filter(canCarry);
+  $("#invCarry").hidden = !carry.length;
+  $("#invCarry").innerHTML = `<div class="row"><span>Your packages changed, so ${carry.length} chemical${carry.length === 1 ? " has" : "s have"} no amounts for the new ones yet.</span><span class="spacer"></span><button type="button" class="btn btn-lime btn-sm" data-carry>Copy amounts from Mini, Plus and Premium</button></div>
+    <p class="note" style="margin:8px 0 0">Mini fills the maintenance cleans, Plus fills Premier, Clay &amp; Seal and Full Interior, Premium fills Paint Enhancement and Interior Reset, and Ceramic fills paint correction. You can edit any of them after.</p>`;
   $("#invRows").innerHTML = ps.length ? ps.map(p => {
     const isLow = p.reorder_at != null && +p.on_hand <= +p.reorder_at, cap = Math.max(+p.container_size || 0, +p.on_hand || 0, 1);
     const used = pkgsOf(p), all = used.flatMap(k => SIZE_KEYS.map(z => amt(p, k, z))).filter(x => x > 0);
@@ -31,23 +38,34 @@ RENDER.inventory = function () {
     return `<tr${p.active ? "" : ' class="dim"'}>
       <td><b>${esc(p.name)}</b><small>${esc(p.category || "")}${p.active ? "" : " · not in use"}</small></td>
       <td>${unitTxt(p.on_hand, p.unit)}${isLow ? ` <span class="warn">· low</span>` : ""}<div class="meter${isLow ? " low" : ""}"><i style="width:${Math.max(0, Math.min(100, (+p.on_hand / cap) * 100)).toFixed(0)}%"></i></div></td>
-      <td>${esc(SIDE_NAMES[p.side])}<small>${used.map(k => pkgName(k)).join(", ") || "No packages yet"}</small></td>
-      <td class="num">${used.length ? range(lo, hi, x => num(x, 2)) + " " + esc(p.unit) : "–"}<small>${used.map(k => { const v = SIZE_KEYS.map(z => amt(p, k, z)).filter(x => x > 0); return pkgName(k).split(" ")[0] + " " + range(Math.min(...v), Math.max(...v), x => num(x, 2)); }).join(" · ")}</small></td>
+      <td>${esc(SIDE_NAMES[p.side])}<small>${used.map(k => esc(pkgName(k))).join(", ") || "No packages yet"}</small></td>
+      <td class="num">${used.length ? range(lo, hi, x => num(x, 2)) + " " + esc(p.unit) : "–"}<small>${used.map(k => { const v = SIZE_KEYS.map(z => amt(p, k, z)).filter(x => x > 0); return esc(pkgName(k)) + " " + range(Math.min(...v), Math.max(...v), x => num(x, 2)); }).join(" · ")}</small></td>
       <td class="num">${used.length ? range(lo * unitCost(p), hi * unitCost(p), money2) : "–"}<small>${money2(unitCost(p))} per ${esc(p.unit)}</small></td>
       <td class="num"><div class="row" style="justify-content:flex-end"><button class="btn btn-sm" data-restock="${p.id}">Restock</button><button class="btn btn-sm" data-edit-product="${p.id}">Edit</button></div></td>
     </tr>`;
-  }).join("") : `<tr><td colspan="6"><div class="empty">Add your chemicals with "Add chemical". Example: tire shine, exterior jobs, Mini 1 oz per sedan and 2 oz per truck, Premium 2 oz and 3 oz.</div></td></tr>`;
+  }).join("") : `<tr><td colspan="6"><div class="empty">Add your chemicals with "Add chemical". Example: tire shine, exterior jobs, Standard 1 oz per sedan and 2 oz per truck, Premier 2 oz and 3 oz.</div></td></tr>`;
   const sizes = ["sedan", "mid", "suv"];
-  const rowsM = [...PACKAGES.flatMap(p => ["full", "ext", "int"].map(sc => [p.id, sc])), ["ceramic", "full"]];
-  $("#invMatrix").innerHTML = rowsM.map(([pk, sc]) => `<tr><td>${pkgName(pk)}${pk === "ceramic" ? "" : " · " + SCOPE_NAMES[sc]}</td>${sizes.map(z => `<td class="num">${money2(jobChem(pk, sc, z))}</td>`).join("")}</tr>`).join("");
+  $("#invMatrix").innerHTML = CATALOG.packages.map(p => `<tr><td>${esc(p.name)}<small>${esc(CATALOG.categories.find(c => c.id === p.cat).name)}</small></td>${sizes.map(z => `<td class="num">${money2(jobChem(p.id, sideOf(p.id), z))}</td>`).join("")}</tr>`).join("");
 };
 RENDER.inventory.lazy = true;
 
 document.addEventListener("click", e => {
   if (e.target.closest("[data-new-product]")) return editProduct(null);
+  const ca = e.target.closest("[data-carry]"); if (ca) return carryAmounts(ca);
   const ed = e.target.closest("[data-edit-product]"); if (ed) return editProduct(DB.products.find(p => p.id === ed.dataset.editProduct));
   const rs = e.target.closest("[data-restock]"); if (rs) return restock(DB.products.find(p => p.id === rs.dataset.restock));
 });
+
+async function carryAmounts(btn) {
+  btn.disabled = true; btn.textContent = "Copying…";
+  const res = await Promise.all(DB.products.filter(canCarry).map(p => {
+    const amounts = { ...p.amounts };
+    Object.entries(AMOUNTS_FROM).forEach(([k, old]) => { if (pkgById(k) && amounts[old]) amounts[k] = { ...amounts[old] }; });
+    return sb.from("products").update({ amounts }).eq("id", p.id);
+  }));
+  if (res.some(r => r.error)) { btn.disabled = false; btn.textContent = "Some didn't save. Try again"; return; }
+  loadAll();
+}
 
 function editProduct(p) {
   const isNew = !p;
@@ -67,7 +85,7 @@ function editProduct(p) {
       <p class="note" style="margin:4px 0 0">Exterior = full details and exterior-only jobs. Interior = full details and interior-only jobs.</p></div>
     <div class="field full"><span class="flabel">Amount per job (<span data-u>${esc(p.unit)}</span>). Leave a package blank if it doesn't use this.</span>
       <div class="tbl-wrap"><table class="amts"><thead><tr><th>Package</th><th class="num">Sedan</th><th class="num">Mid Size</th><th class="num">SUV / Truck</th><th></th></tr></thead><tbody>
-      ${pkgKeys().map(k => `<tr><td>${pkgName(k)}</td>${SIZE_KEYS.map(z => `<td class="num"><input class="inp" type="number" step="0.01" min="0" inputmode="decimal" name="a_${k}_${z}" value="${amt(p, k, z) || ""}" aria-label="${pkgName(k)} ${z}"></td>`).join("")}<td><button type="button" class="linkbtn" style="margin:0" data-fill="${k}" title="Copy the sedan amount to the other sizes">Same for all</button></td></tr>`).join("")}
+      ${pkgKeys().map(k => `<tr><td>${esc(pkgName(k))}</td>${SIZE_KEYS.map(z => `<td class="num"><input class="inp" type="number" step="0.01" min="0" inputmode="decimal" name="a_${k}_${z}" value="${amt(p, k, z) || ""}" aria-label="${esc(pkgName(k))} ${z}"></td>`).join("")}<td><button type="button" class="linkbtn" style="margin:0" data-fill="${k}" title="Copy the sedan amount to the other sizes">Same for all</button></td></tr>`).join("")}
       </tbody></table></div></div>
     <p class="note" id="epCost" style="grid-column:1/-1;margin:0"></p>
     <div class="field full"><div class="checks"><label><input type="checkbox" name="active" ${p.active ? "checked" : ""}> In use (counts toward job costs)</label></div></div>
@@ -77,7 +95,9 @@ function editProduct(p) {
   </form>`);
   const form = $("#epForm");
   const read = () => {
-    const fd = new FormData(form); const o = Object.fromEntries(fd); o.active = fd.has("active"); o.amounts = {};
+    const fd = new FormData(form); const o = Object.fromEntries(fd); o.active = fd.has("active");
+    // amounts for packages that aren't on the menu anymore stay, for appointments already booked with them
+    o.amounts = Object.fromEntries(Object.entries(p.amounts || {}).filter(([k]) => !pkgKeys().includes(k)));
     pkgKeys().forEach(k => { const row = {}; SIZE_KEYS.forEach(z => { const v = +o[`a_${k}_${z}`]; if (v > 0) row[z] = v; }); if (Object.keys(row).length) o.amounts[k] = row; });
     return o;
   };
@@ -85,9 +105,9 @@ function editProduct(p) {
   const preview = () => {
     const o = read(), uc = +o.container_size > 0 ? (+o.container_cost || 0) / +o.container_size : 0;
     $$("#epForm [data-u]").forEach(s => (s.textContent = o.unit));
-    const used = Object.keys(o.amounts);
+    const used = Object.keys(o.amounts).filter(k => pkgKeys().includes(k));
     $("#epCost").textContent = !uc ? "Add the container size and price to see the cost per job." : !used.length ? `${money2(uc)} per ${o.unit}. Fill in the packages that use it.` :
-      `${money2(uc)} per ${o.unit}. Sedan cost per job: ` + used.map(k => `${pkgName(k).split(" ")[0]} ${money2(uc * (o.amounts[k].sedan || 0))}`).join(", ") + ".";
+      `${money2(uc)} per ${o.unit}. Sedan cost per job: ` + used.map(k => `${pkgName(k)} ${money2(uc * (o.amounts[k].sedan || 0))}`).join(", ") + ".";
   };
   form.addEventListener("input", preview); preview();
   form.addEventListener("submit", async e => {

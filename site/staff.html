@@ -222,20 +222,42 @@ td.pos { color: var(--lime); }
 .price-foot .note { margin: 0; }
 .pk-foot { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); z-index: 2; }
 .pk { background: var(--bg-2); border: 1px solid var(--line); padding: 16px; margin-bottom: 14px; }
-.pk-head { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) auto auto; gap: 12px; align-items: end; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.pk-head .field { margin: 0; }
-.pk-name { font-weight: 800; font-size: 18px; }
-.pk-pick { display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 14px; padding-bottom: 10px; white-space: nowrap; }
-.pk-tools { display: flex; gap: 6px; }
-.pk-body { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 20px; padding-top: 14px; }
-.pk h5 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); }
-.pk-lines ol { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
-.pk-lines li { display: flex; gap: 6px; }
-.pk-lines li .inp { flex: 1; min-width: 0; }
-.pk-lines .linkbtn { margin: 0; }
-.iconbtn { width: 36px; flex: none; border: 1px solid var(--line); background: var(--bg-3); color: var(--mute); font-size: 18px; line-height: 1; cursor: pointer; }
-.iconbtn:hover { color: var(--bad); border-color: var(--bad); }
-@media (max-width: 900px) { .pk-head { grid-template-columns: 1fr 1fr; } .pk-body { grid-template-columns: 1fr; } }
+.pk.off > .pk-head, .pk.off > .pk-body, .pk.off > .ad-head { opacity: .55; }
+.pk .field { margin: 0; }
+.pk-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.pk-tabs button { background: var(--bg-2); border: 1px solid var(--line); padding: 10px 14px; font-weight: 700; color: var(--mute); cursor: pointer; }
+.pk-tabs button[aria-pressed="true"] { color: var(--text); border-color: var(--lime); }
+.pk-tabs button.lime { color: var(--lime); background: none; border-style: dashed; }
+#pkCat { margin-bottom: 14px; }
+.cat-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+.pk-head { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }
+.pk-name { font-weight: 700; }
+.pk-body { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 14px; }
+.pk-side { display: grid; gap: 12px; align-content: start; }
+.pk-prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pk .money-in input { max-width: none; }
+.pk-tick { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 15px; cursor: pointer; }
+.pk-tick input { accent-color: var(--lime); }
+.pk-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ad-head { display: grid; grid-template-columns: 1.2fr 130px 1.6fr; gap: 12px; }
+.ad-opts { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin: 12px 0 8px; }
+@media (max-width: 760px) { .cat-row, .pk-head, .pk-body, .ad-opts { grid-template-columns: 1fr; } .ad-head { grid-template-columns: 1fr 110px; } .ad-head .field:last-child { grid-column: 1 / -1; } .pk-foot { gap: 6px; } }
+/* several vehicles for one customer on one day */
+.visit { border: 1px solid var(--lime); display: grid; gap: 1px; background: var(--line); }
+.visit .card { border-width: 0; }
+.visit .card.new { border-left-width: 3px; }
+.visit-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; background: var(--bg-3); }
+.visit-top b { font-size: 17px; }
+.pill.cars { color: var(--lime); border-color: var(--lime); }
+.when .nth { display: block; margin-top: 6px; color: var(--lime); font-weight: 700; }
+.card p.car-line { margin: 0 0 2px; color: var(--text); font-weight: 700; }
+/* one block per vehicle on the appointment form */
+.car { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 0; padding: 0; border: 0; min-width: 0; position: relative; }
+.car.many { border: 1px solid var(--line); padding: 14px; }
+.car legend { padding: 0; margin-bottom: 12px; font: 800 italic 20px/1 var(--display); text-transform: uppercase; }
+.car.many legend { padding: 0 8px; margin: 0; }
+.car-x { position: absolute; top: -22px; right: 12px; margin: 0; background: var(--bg-2); padding: 0 6px; }
+@media (max-width: 760px) { .car { grid-template-columns: 1fr; } }
 .field > .flabel { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .line svg { display: block; width: 100%; height: auto; overflow: visible; }
 .line text { fill: var(--dim); font: 600 11px var(--body); }
@@ -349,9 +371,10 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
     <section id="inventory" hidden>
       <div class="bar"><h2>Inventory</h2><button class="btn btn-lime" data-new-product>Add chemical</button></div>
       <div class="stats" id="invStats"></div>
+      <div class="panel" id="invCarry" style="margin-bottom:18px" hidden></div>
       <div class="panel tbl-wrap"><table><thead><tr><th>Chemical</th><th>On hand</th><th>Used on</th><th class="num">Per vehicle</th><th class="num">Cost / job</th><th></th></tr></thead><tbody id="invRows"></tbody></table></div>
       <div class="panel tbl-wrap" style="margin-top:18px"><h3>Chemical cost per package</h3>
-        <p class="who" style="margin:0 0 12px">What one job uses, from the amounts above. Full detail = exterior + interior.</p>
+        <p class="who" style="margin:0 0 12px">What one job uses, from the amounts above.</p>
         <table><thead><tr><th>Package</th><th class="num">Sedan</th><th class="num">Mid Size</th><th class="num">SUV / Truck</th></tr></thead><tbody id="invMatrix"></tbody></table></div>
     </section>
 
@@ -380,13 +403,14 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
     </section>
 
     <section id="packages" hidden>
-      <div class="bar"><h2>Packages</h2><button type="button" class="btn btn-lime" data-pk-add>+ Add package</button></div>
-      <p class="who" style="margin:0 0 14px">What the website shows: each package, what it includes and its prices. Changes go live when you press Save. Appointments already booked keep the package and price they were booked with.</p>
+      <div class="bar"><h2>Packages</h2></div>
+      <p class="muted" style="margin:0 0 14px">Everything on the website's menu: categories, packages, prices and add-ons. Changes go live when you press Save. Appointments already booked keep the package and price they were booked with.</p>
+      <div class="pk-tabs" id="pkTabs" role="group" aria-label="Menu"></div>
+      <div class="panel" id="pkCat"></div>
       <div id="pkList"></div>
-      <p class="note" style="margin:12px 0 0">Full is exterior plus interior until you type your own Full price, for example to give a discount for booking both.</p>
       <div class="row price-foot pk-foot">
-        <button type="button" class="linkbtn" data-pk-reset>Put back the original packages</button>
-        <div class="row"><span class="note" id="pkMsg"></span><button type="button" class="btn" data-pk-undo>Undo changes</button><button type="button" class="btn btn-lime" data-pk-save>Save packages</button></div>
+        <button type="button" class="linkbtn" data-pk-reset>Put back the December 2026 menu</button>
+        <div class="row"><span class="note" id="pkMsg" role="status"></span><button type="button" class="btn" data-pk-undo>Undo changes</button><button type="button" class="btn btn-lime" data-pk-save>Save</button></div>
       </div>
     </section>
 
@@ -417,6 +441,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="config.js"></script>
+<script src="/js/catalog.js"></script>
 <script src="/js/vehicle-picker.js"></script>
 <script src="/js/select.js"></script>
 <script src="/staff/demo.js"></script>
