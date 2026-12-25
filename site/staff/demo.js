@@ -138,6 +138,7 @@
         out = rows.filter(hit);
         for (const r of out) {
           if (this.t === "bookings" && "status" in this.v && this.v.status !== "cancelled" && r.status === "cancelled" && slotTaken(r.day, r.hour, r)) return err("23505", "duplicate key value violates unique constraint");
+          if (this.t === "bookings" && ("day" in this.v || "hour" in this.v) && r.status !== "cancelled" && slotTaken(this.v.day ?? r.day, this.v.hour ?? r.hour, r)) return err("23505", "duplicate key value violates unique constraint");
           const { status, ...rest } = this.v; Object.assign(r, clone(rest));
           if (this.t === "bookings" && status !== undefined) setStatus(r, status); else if (status !== undefined) r.status = status;
         }
