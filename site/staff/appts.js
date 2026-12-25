@@ -53,6 +53,7 @@ function card(b, nth = "") {
     <div class="acts">
       ${b.status === "new" ? `<button class="btn btn-sm btn-lime" data-set="confirmed">Confirm</button>` : ""}
       ${["new", "confirmed"].includes(b.status) ? `<button class="btn btn-sm ${b.day <= todayKey() ? "btn-lime" : ""}" data-start>Start detail</button>` : ""}
+      ${["new", "confirmed"].includes(b.status) ? `<button class="btn btn-sm" data-move>Change time</button>` : ""}
       ${["new", "confirmed", "in_progress"].includes(b.status) ? `<button class="btn btn-sm ${b.status === "in_progress" ? "btn-lime" : ""}" data-finish>Finish detail</button>` : ""}
       ${b.status === "done" ? `<button class="btn btn-sm" data-receipt>Text receipt</button>` : ""}
       ${b.status !== "cancelled" ? `<button class="btn btn-sm" data-set="cancelled">Cancel &amp; free time</button>` : `<button class="btn btn-sm" data-set="new">Restore</button>`}
@@ -111,6 +112,8 @@ document.querySelector("main").addEventListener("click", async e => {
     const again = document.querySelector(`[data-ref="${CSS.escape(b.ref)}"]`); if (again) flash(again, notifyMsg(res, b.name.split(" ")[0]), !res.ok);
     return;
   }
+  const mv = e.target.closest("[data-move]");
+  if (mv) return changeTime(DB.bookings.find(x => x.ref === mv.closest("[data-ref]").dataset.ref));
   const fin = e.target.closest("[data-finish]");
   if (fin) return finishDetail(DB.bookings.find(x => x.ref === fin.closest("[data-ref]").dataset.ref));
   const rc = e.target.closest("[data-receipt]");
@@ -330,6 +333,97 @@ function newAppointment(pre = {}) {
     }
     // One text covers every vehicle saved
     function textThem() { return f.textBooked && phone && saved.length ? notify(saved[0], ["booked"], saved.slice(1)) : null; }
+  }
+  render();
+}
+
+/* ---------- Change time: move a booking to another day or start time, and text the customer ---------- */
+function changeTime(b) {
+  if (!b) return;
+  const first = b.name.split(" ")[0], gap = Math.max(0.5, +((DB.settings.booking || {}).gap) || 2);
+  // The customer's other vehicles that day that haven't been started can move along by the same amount
+  const others = sameVisit(b).filter(x => x.ref !== b.ref && ["new", "confirmed"].includes(x.status));
+  const f = { day: b.day < todayKey() ? todayKey() : b.day, hour: b.hour, all: others.length > 0, text: !!b.phone };
+  const moving = () => (f.all ? [b, ...others] : [b]).map(x => ({ b: x, day: f.day, hour: x.hour + f.hour - b.hour }));
+  const jobsThatDay = () => { const refs = moving().map(m => m.b.ref); return DB.bookings.filter(x => x.day === f.day && x.status !== "cancelled" && !refs.includes(x.ref)); };
+  const hours = [...new Set([...FORM_HOURS, b.hour])].sort((x, y) => x - y);
+  const when = m => `${dayLabel(m.day)} at ${hourLabel(m.hour)}`;
+
+  // What stops the move, or null
+  function problem() {
+    if (!f.day) return "Pick a day.";
+    if (f.day < todayKey()) return "Pick today or a later day.";
+    if (f.day === b.day && f.hour === b.hour) return "Pick a new day or start time.";
+    const jobs = jobsThatDay();
+    for (const m of moving()) {
+      if (m.hour < hours[0] || m.hour > hours[hours.length - 1]) return `That would put the ${m.b.vehicle || "other vehicle"} at ${hourLabel((m.hour + 24) % 24)}. Pick another time, or move only this vehicle.`;
+      const hit = jobs.find(x => x.hour === m.hour);
+      if (hit) return `${hourLabel(m.hour)} is already booked for ${hit.name}${hit.vehicle ? ` (${hit.vehicle})` : ""}. Pick another time.`;
+    }
+    return null;
+  }
+  // Worth knowing, but staff can still save
+  function headsUp() {
+    if (!f.day) return "";
+    const out = [], ms = moving(), jobs = jobsThatDay();
+    if (DB.blocks.some(x => x.day === f.day && x.hour == null)) out.push("That day is marked off.");
+    else if (ms.some(m => DB.blocks.some(x => x.day === f.day && x.hour === m.hour))) out.push("That time is blocked on your calendar.");
+    const near = jobs.find(x => ms.some(m => x.hour !== m.hour && Math.abs(x.hour - m.hour) < gap));
+    if (near) out.push(`${near.name} is booked at ${hourLabel(near.hour)}, less than ${gap} hour${gap === 1 ? "" : "s"} apart.`);
+    return out.join(" ");
+  }
+  function html() {
+    const jobs = jobsThatDay();
+    return `<form class="form" id="ctForm">
+      <p class="note" style="grid-column:1/-1;margin:0">${esc(b.name)} · ${esc(b.service)}${b.vehicle ? " · " + esc(b.vehicle) : ""}<br>Now: ${esc(when(b))}</p>
+      <div class="field"><label for="ct-day">New day</label><input id="ct-day" type="date" min="${todayKey()}" value="${esc(f.day)}" required></div>
+      <div class="field"><label for="ct-hour">New start</label><select id="ct-hour">${hours.map(h => { const x = jobs.find(j => j.hour === h); return `<option value="${h}" ${h === f.hour ? "selected" : ""}>${hourLabel(h)}${x ? ` (${esc(x.name.split(" ")[0])} booked)` : ""}</option>`; }).join("")}</select></div>
+      ${others.length ? `<div class="field full"><div class="checks"><label><input type="checkbox" id="ct-all" ${f.all ? "checked" : ""}> Move ${esc(first)}'s other ${others.length === 1 ? "vehicle" : others.length + " vehicles"} too</label></div>
+        ${f.all ? `<p class="note" style="margin:6px 0 0">${moving().slice(1).map(m => `${esc(m.b.vehicle || m.b.service)}: ${hourLabel((m.hour + 24) % 24)}`).join(" · ")}</p>` : ""}</div>` : ""}
+      ${b.series_id ? `<p class="note" style="grid-column:1/-1;margin:0">This is a repeat visit. Only this one moves, the later ones keep their time.</p>` : ""}
+      <div class="field full">${b.phone ? `<div class="checks"><label><input type="checkbox" id="ct-text" ${f.text ? "checked" : ""}> Text ${esc(first)} the new time</label></div>` : `<p class="note warn" style="margin:0">No mobile number on this booking, so ${esc(first)} won't get a text.</p>`}</div>
+      <p class="note warn" id="ctWarn" style="grid-column:1/-1;margin:0" ${headsUp() ? "" : "hidden"}>${esc(headsUp())}</p>
+      <p class="err" id="ctErr" role="alert" style="grid-column:1/-1"></p>
+      <div class="drawer-foot" style="grid-column:1/-1"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-lime" id="ctSave">${f.text ? `Save and text ${esc(first)}` : "Save new time"}</button></div>
+    </form>`;
+  }
+  function render() {
+    const box = $("#ctBox");
+    if (box) box.innerHTML = html(); else openDrawer("Change time", `<div id="ctBox">${html()}</div>`);
+    const form = $("#ctForm");
+    form.addEventListener("change", e => {
+      const id = e.target.id;
+      if (id === "ct-day") f.day = e.target.value;
+      if (id === "ct-hour") f.hour = +e.target.value;
+      if (id === "ct-all") f.all = e.target.checked;
+      if (id === "ct-text") f.text = e.target.checked;
+      render(); const el = $("#" + id); if (el) el.focus({ preventScroll: true });
+    });
+    form.addEventListener("submit", save);
+  }
+  async function save(e) {
+    e.preventDefault();
+    const err = $("#ctErr"), btn = $("#ctSave"), label = btn.textContent, bad = problem();
+    if (bad) return (err.textContent = bad);
+    btn.disabled = true; btn.textContent = "Saving…"; err.textContent = "";
+    // Vehicles moving within a day step out of each other's way: the last one first when moving later
+    const ms = moving().sort((x, y) => (f.hour > b.hour ? y.hour - x.hour : x.hour - y.hour)), done = [];
+    for (const m of ms) {
+      const { error } = await sb.from("bookings").update({ day: m.day, hour: m.hour }).eq("ref", m.b.ref);
+      if (!error) { done.push(m); continue; }
+      // Put back the ones already moved, so a visit is never left split
+      for (const d of done.reverse()) await sb.from("bookings").update({ day: d.b.day, hour: d.b.hour }).eq("ref", d.b.ref);
+      btn.disabled = false; btn.textContent = label;
+      err.textContent = error.code === "23505" ? `${hourLabel(m.hour)} was just taken. Pick another time.` : "Couldn't save: " + error.message;
+      return;
+    }
+    const res = f.text && b.phone ? await notify(b.ref, ["moved"], done.map(m => m.b.ref).filter(r => r !== b.ref)) : null;
+    const msg = `Moved to ${when({ day: f.day, hour: f.hour })}.${res ? " " + notifyMsg(res, first) : ""}`;
+    if (apptRange === "upcoming") while (addDays(todayKey(), apptDays) < f.day) apptDays += 30; // keep the moved card in view
+    closeDrawer(); await loadAll();
+    const c = document.querySelector(`[data-ref="${CSS.escape(b.ref)}"]`);
+    if (c) { c.scrollIntoView({ block: "center" }); flash(c, msg, res && !res.ok); }
+    else { $("#apptList").insertAdjacentHTML("beforebegin", `<p class="note lime" id="ctMsg">${esc(b.name)}: ${esc(msg)}</p>`); setTimeout(() => $("#ctMsg") && $("#ctMsg").remove(), 9000); }
   }
   render();
 }

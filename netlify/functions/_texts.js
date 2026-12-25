@@ -17,6 +17,11 @@ const TEXTS = {
       list.map(x => `${hourLabel(+x.hour)}: ${x.vehicle ? x.vehicle + ", " : ""}${x.service}${x.quoted == null ? "" : " " + money(x.quoted)}`).join("\n") +
       `\n${priced ? "Total: " + money(list.reduce((s, x) => s + +x.quoted, 0)) + "." : "We'll text you a price."} By booking, you confirm you have read and agree to our Terms of Service. Ref ${list.map(x => x.ref).join(", ")}. Reply STOP to opt out.`;
   },
+  // Staff moved the booking to another day or time
+  moved: b => `${SHOP}: your appointment has a new time: ${dayLabel(b.day)} at ${hourLabel(+b.hour)}. ${b.service}${b.vehicle ? ", " + b.vehicle : ""}. Doesn't work for you? Call or text ${PHONE}. Ref ${b.ref}. Reply STOP to opt out.`,
+  movedMany: list => `${SHOP}: your appointment has a new time: ${dayLabel(list[0].day)}.\n` +
+    list.map(x => `${hourLabel(+x.hour)}: ${x.vehicle || x.service}`).join("\n") +
+    `\nDoesn't work for you? Call or text ${PHONE}. Ref ${list.map(x => x.ref).join(", ")}. Reply STOP to opt out.`,
   started: b => `${SHOP}: we've started on your ${vehicleOf(b)}. We'll text you as soon as it's done.`,
   finished: b => `${SHOP}: your ${vehicleOf(b)} is done and ready! Thanks for choosing Crisp Coat. Your receipt is next.`,
   receipt: b => {

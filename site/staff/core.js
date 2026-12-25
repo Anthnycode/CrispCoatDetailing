@@ -189,8 +189,8 @@ async function geoApi(body) {
   return d;
 }
 // Text the customer of a booking: kinds = ["booked" | "started" | "finished" | "receipt"]. Returns { ok, results, error }.
-const TEXT_NAMES = { booked: "Booked", started: "Started", finished: "Finished", receipt: "Receipt", owner: "Shop text", push: "Phone alert" };
-// also = other booking refs of the same customer and day, covered by the same "booked" text
+const TEXT_NAMES = { booked: "Booked", moved: "New time", started: "Started", finished: "Finished", receipt: "Receipt", owner: "Shop text", push: "Phone alert" };
+// also = other booking refs of the same customer and day, covered by the same "booked" or "moved" text
 async function notify(ref, kinds, also = []) {
   if (window.CC_DEMO) return window.CC_DEMO.notify(ref, kinds, also);
   try {
